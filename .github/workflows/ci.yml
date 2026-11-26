@@ -15,14 +15,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - uses: actions/setup-python@v5
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@v5
         with:
           python-version: ${{ matrix.python-version }}
+          enable-cache: true
       - name: Install dependencies
-        run: pip install -e ".[dev,watch]"
+        run: uv sync --all-extras --locked
       - name: Lint with ruff
-        run: ruff check .
+        run: uv run ruff check .
       - name: Typecheck solver and config
-        run: mypy --strict src/flagproof/solver src/flagproof/config
+        run: uv run mypy --strict src/flagproof/solver src/flagproof/config
       - name: Run tests
-        run: pytest -q -x
+        run: uv run pytest -q -x
