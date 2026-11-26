@@ -170,17 +170,17 @@ Flagsmith does not retry failed webhooks, so the poll loop (`WATCH_POLL_SECONDS`
 |---|---|---|
 | `GET {FLAGSMITH_API_URL}/api/v1/environment-document/` | header `X-Environment-Key: <ser. key>` | loader, watcher, Action |
 
-**Write path (paths NOT yet verified; Day 0 item 4 and Day 1 morning confirm them; all calls live behind the `FlagsmithWriter` interface so only `flagsmith/writer.py` changes):**
+**Write path (confirmed against self-hosted Flagsmith on Day 0; all calls live behind the `FlagsmithWriter` interface so only `flagsmith/writer.py` changes):**
 
-| Need | Expected call (verify) | Auth |
+| Need | Confirmed call | Auth |
 |---|---|---|
 | Resolve project/environment/feature/segment IDs | `GET /api/v1/projects/`, `/api/v1/environments/`, `/api/v1/projects/{id}/features/`, `/api/v1/projects/{id}/segments/` | `Authorization: Api-Key <admin key>` |
 | Read feature states and segment overrides | `GET /api/v1/features/featurestates/?environment=…&feature=…`, `GET /api/v1/features/feature-segments/?environment=…&feature=…` | same |
-| Create / change a segment override | `POST /api/v1/features/feature-segments/`, then update its feature state `PUT /api/v1/features/featurestates/{id}/` | same |
+| Create / change a segment override | `POST /api/v1/features/feature-segments/`, then `POST /api/v1/features/featurestates/` (or `PUT /api/v1/features/featurestates/{id}/`) with dict `feature_state_value` | same |
 | Delete a segment override | `DELETE /api/v1/features/feature-segments/{id}/` | same |
-| Reorder overrides | `PUT /api/v1/features/feature-segments/update-priorities/` | same |
+| Reorder overrides | `POST /api/v1/features/feature-segments/update-priorities/` (`PUT` returns 403) | same |
 | Add a segment condition | `PUT /api/v1/projects/{id}/segments/{segment_id}/` with the updated rules | same |
-| Prerequisites | route unknown (Day 0 item 3) | same |
+| Prerequisites | Not supported by Flagsmith (Day 0 item 3 confirmed; FR-25 off) | n/a |
 
 `FlagsmithWriter` interface (`flagsmith/writer.py`):
 
