@@ -12,8 +12,8 @@ Recorded during Phase 1 setup and live self-hosted Flagsmith verification on `20
 | 4. Write routes & webhook scheme | DONE | Confirmed live Management API routes (updated `docs/api-spec.md` §6). Key corrections: `update-priorities` uses `POST` (`PUT` → `403`), override creation needs `POST /api/v1/features/featurestates/` with dict `feature_state_value`. Webhook header `X-Flagsmith-Signature` (HMAC-SHA256 hex of raw body) confirmed in Flagsmith docs. |
 | 5. Experiment cycle | DONE (OFF) | `EXPERIMENTATION_ENABLED: 'true'` in local Docker, no experiment system segments appear in the environment document; **FR-22 = OFF** for v1. |
 | 6. MCP transport | DONE (SDK check) | `mcp==2.3.0` installed. Note: `FastMCP` was renamed to `MCPServer` (`from mcp.server.mcpserver import MCPServer`) in `mcp` 2.x. Default `stdio` transport; verify HTTP path with Claude Code once Phase 6 wires `server.py`. |
-| 7. Hackathon FAQ | PENDING | Confirm video length limit, submission form fields, and AI disclosure requirements manually. |
-| 8. PyPI name & GitHub Environment | PARTIAL | PyPI `https://pypi.org/pypi/flagproof/json` returned HTTP 404 (name `flagproof` is available). GitHub repo `Monolithic-Dev/FlagProof` is active (`main` default, rebase merge allowed). GitHub Environment `flagsmith-prod` creation pending repo admin setup. |
+| 7. Hackathon FAQ | DONE | Confirmed via WeMakeDevs Toggle Wars rules: public GitHub repo + README + 2–3 min demo video (~15s problem, main live demo + Flagsmith setup); AI tools allowed with **mandatory disclosure** in README/submission. |
+| 8. PyPI name & GitHub Environment | DONE | PyPI `https://pypi.org/pypi/flagproof/json` returned HTTP 404 (`flagproof` available). GitHub repo `Monolithic-Dev/FlagProof` active (`main` default, rebase merge allowed). GitHub Environment `flagsmith-prod` created (`id: 28650193523`); required-reviewer rule returns 422 while repo is `PRIVATE` on Free plan—enable required reviewers once flipped to `PUBLIC` before submission (fallback: branch protection + CODEOWNERS review). |
 
 ## Detailed Observations
 
