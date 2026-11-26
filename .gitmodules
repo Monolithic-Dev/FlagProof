@@ -1,0 +1,3 @@
+[submodule "vendor/engine-test-data"]
+	path = vendor/engine-test-data
+	url = https://github.com/Flagsmith/engine-test-data
