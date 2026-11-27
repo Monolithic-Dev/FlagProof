@@ -23,7 +23,7 @@ Each row has an ID (`E-xx`), the situation, the required behaviour, and the test
 | E-12 | Trait unset | `isset[t]` false; all operators false except IS_NOT_SET | `parity/unset_not_equal` |
 | E-13 | Percentage threshold at 0 or 100, or exactly equal to the bucket | `<=` semantics; 0 matches only bucket 0; 100 matches all | `parity/percentage_boundary` |
 | E-14 | Same trait compared as int in one rule and string in another | Validation error (exit 3), message names both rules | `unit/test_domains.py` |
-| E-15 | Empty ALL / ANY / NONE node | Semantics per `solver-encoding.md` section 3, pinned by parity cases | `parity` |
+| E-15 | Empty ALL / ANY / NONE node | Matches `flag_engine` `context_matches_rule`: empty `conditions` or empty `rules` evaluates to `True` (even in `ANY`); `conds_match and rules_match` | `parity` & `unit/test_encode.py` |
 | E-16 | Deep nesting (more than 6 levels) in segments | Supported (no depth cap for segments); invariant expressions capped at 6 | `unit/test_nesting.py` |
 | E-17 | Multivariate allocations sum above 100 or negative | Treat as invalid document (exit 4) | `unit/test_loader.py` |
 | E-18 | Segment shared by several features | One `segment_match` term per segment in `Encoding` (memoised); `bucket[segment_id]` shared across features (same user, same bucket) | `property/test_encoder_vs_engine.py` |
