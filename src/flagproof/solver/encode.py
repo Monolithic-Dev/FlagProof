@@ -29,6 +29,7 @@ _COMPARISON_OPS = frozenset(
     }
 )
 _FEAT_SORT_SEQ = count(1)
+_FEAT_ENUM_CACHE: dict[tuple[int, int], tuple[z3.SortRef, list[z3.ExprRef]]] = {}
 
 
 def _is_semver_value(raw: str) -> bool:
@@ -70,15 +71,17 @@ class Encoding:
     unsupported_bools: dict[str, z3.BoolRef] = field(default_factory=dict)
     identity_override_counts: dict[str, int] = field(default_factory=dict)
     bucket_thresholds: dict[int | str, set[float]] = field(default_factory=dict)
+    bucket_modes: dict[int | str, str] = field(default_factory=dict)
     allow_identity_jsonpath: bool = False
     _segment_terms: dict[int, z3.BoolRef] = field(default_factory=dict)
     _segment_unsupported: dict[int, list[str]] = field(default_factory=dict)
     _served_terms: dict[str, ServedTerm] = field(default_factory=dict)
     _feat_sort_counter: int = 0
 
-    def _record_threshold(self, key: int | str, threshold: float) -> None:
+    def _record_threshold(self, key: int | str, threshold: float, mode: str = "split") -> None:
         if 0.0 <= threshold <= 100.0:
             self.bucket_thresholds.setdefault(key, set()).add(threshold)
+            self.bucket_modes.setdefault(key, mode)
 
     def _unsupported_var(
         self, cond: Condition, segment_id: int, segment_name: str, reason: str
@@ -344,10 +347,15 @@ class Encoding:
         if not possible:
             add_val(None)
 
-        sort_id = next(_FEAT_SORT_SEQ)
-        sort_name = f"FeatVal_{feature.id}_{sort_id}"
-        syms = [f"fv_{sort_id}_{i}" for i in range(len(possible))]
-        enum_sort, enum_consts = z3.EnumSort(sort_name, syms)
+        feat_cache_key = (feature.id, len(possible))
+        if feat_cache_key in _FEAT_ENUM_CACHE:
+            enum_sort, enum_consts = _FEAT_ENUM_CACHE[feat_cache_key]
+        else:
+            sort_id = next(_FEAT_SORT_SEQ)
+            sort_name = f"FeatVal_{feature.id}_{sort_id}"
+            syms = [f"fv_{sort_id}_{i}" for i in range(len(possible))]
+            enum_sort, enum_consts = z3.EnumSort(sort_name, syms)
+            _FEAT_ENUM_CACHE[feat_cache_key] = (enum_sort, enum_consts)
         by_key: dict[tuple[str, str | int | bool | None], z3.ExprRef] = {}
         to_python: dict[str, str | int | bool | None] = {}
         for idx, py_val in enumerate(possible):
@@ -380,8 +388,8 @@ class Encoding:
         intervals: list[tuple[z3.BoolRef, z3.ExprRef]] = []
         for variant, pct in active:
             end = start + pct
-            self._record_threshold(bucket_key, start)
-            self._record_threshold(bucket_key, end)
+            self._record_threshold(bucket_key, start, mode="mv")
+            self._record_threshold(bucket_key, end, mode="mv")
             cond = cast(
                 z3.BoolRef,
                 z3.And(b >= z3.RealVal(repr(start)), b < z3.RealVal(repr(end))),
