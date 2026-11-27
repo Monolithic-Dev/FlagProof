@@ -54,13 +54,13 @@ Let `c` be a condition on property `p` with operator `op` and constant `v` (alre
 
 ```
 node_match(n) =
-  ALL:  And(cond_matches..., node_match(child)...)     (empty → True)
-  ANY:  Or(cond_matches..., node_match(child)...)      (empty → False)
-  NONE: Not(Or(cond_matches..., node_match(child)...)) (empty → True)
+  conds_match = True if n.conditions is empty else (And/Or/Not(Or) of cond_matches)
+  rules_match = True if n.rules is empty else (And/Or/Not(Or) of child node_matches)
+  node_match(n) = And(conds_match, rules_match)
 segment_match(s) = And(node_match(r) for r in s.rules)   # top-level rules are ANDed
 ```
 
-Pin the empty-list behaviour to `engine-test-data` cases and add a parity test per case. Note the May 2026 sub-rule fix: use the engine-test-data version pinned in `pyproject.toml`.
+Confirmed against `flagsmith-flag-engine==11.1.2` (`context_matches_rule`): an empty `conditions` list or empty `rules` list evaluates to `True` even inside an `ANY` node, and `conditions` and `rules` are combined with `and`.
 
 ## 4. Feature served state
 
