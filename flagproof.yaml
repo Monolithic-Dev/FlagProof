@@ -1,0 +1,55 @@
+version: 1
+environment: demo
+
+traits:
+  region:       {type: string}
+  plan:         {type: string}
+  signup_year:  {type: int}
+  app_build:    {type: int}
+  is_internal:  {type: bool}
+  seats:        {type: int}
+
+invariants:
+  - id: I-001
+    description: "Never serve new_pricing=B while legacy_tax_rules is off (tax mismatch)."
+    severity: critical
+    never:
+      all:
+        - {feature: new_pricing, serves: B}
+        - {feature: legacy_tax_rules, enabled: false}
+
+  - id: I-002
+    description: "EU free-plan users never get the bulk discount (regulatory)."
+    severity: high
+    never:
+      all:
+        - {user: {region: {equals: EU}}}
+        - {user: {plan: {equals: free}}}
+        - {feature: bulk_discount, enabled: true}
+
+  - id: I-003
+    description: "checkout_cta must never serve the unfinished 'urgency' variant."
+    severity: medium
+    never:
+      feature: checkout_cta
+      serves: urgency
+
+keeps:
+  - id: K-001
+    description: "Non-EU pro users who get B today must still get B."
+    mode: preserve
+    population:
+      all:
+        - {user: {plan: {equals: pro}}}
+        - {user: {region: {not_equals: EU}}}
+    expect: {feature: new_pricing, serves: B}
+
+  - id: K-002
+    description: "EU pro users who signed up in 2022 or later and get B today must still get B."
+    mode: preserve
+    population:
+      all:
+        - {user: {plan: {equals: pro}}}
+        - {user: {region: {equals: EU}}}
+        - {user: {signup_year: {gte: 2022}}}
+    expect: {feature: new_pricing, serves: B}
