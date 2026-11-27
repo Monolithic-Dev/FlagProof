@@ -159,6 +159,24 @@ class Coverage(BaseModel):
     unsupported: list[UnsupportedRule] = Field(default_factory=list)
 
 
+class BucketNote(BaseModel):
+    """Realised bucket value and interval note for a witness."""
+
+    value: float
+    cell: tuple[float, float]
+    rule: str
+
+
+class Witness(BaseModel):
+    """Concrete synthetic user demonstrating an invariant violation."""
+
+    traits: dict[str, str | int | float | bool] = Field(default_factory=dict)
+    identifier: str | None = None
+    buckets: dict[str, BucketNote] = Field(default_factory=dict)
+    served: dict[str, ServeState] = Field(default_factory=dict)
+    roster_matches: tuple[int, int] | None = None
+
+
 class Feature(BaseModel):
     """Normalised feature configuration within an environment."""
 
