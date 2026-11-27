@@ -126,8 +126,8 @@ def test_identity_overrides_are_hashed(tmp_path: Path) -> None:
     assert len(cfg.features["legacy_tax_rules"].identity_overrides) == 1
     dumped = cfg.model_dump_json()
     assert raw_identifier not in dumped
-    assert cfg.features["legacy_tax_rules"].identity_overrides[0].identifier_hash.startswith(
-        "sha256:"
+    assert (
+        cfg.features["legacy_tax_rules"].identity_overrides[0].identifier_hash.startswith("sha256:")
     )
 
 
