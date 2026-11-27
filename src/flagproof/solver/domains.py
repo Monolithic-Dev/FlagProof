@@ -16,6 +16,7 @@ from flagproof.config.model import Condition, ConfigModel, Rule
 from flagproof.errors import UsageError
 
 _SORT_SEQ = count(1)
+_STRING_ENUM_CACHE: dict[tuple[str, int, bool], tuple[z3.SortRef, list[z3.ExprRef]]] = {}
 
 TraitType = Literal["string", "int", "float", "bool"]
 
@@ -285,15 +286,21 @@ class Domains:
             self.val[name] = z3.Bool(f"val_{name}")
         else:
             literals = sorted(set(self.extra_strings.get(name, [])))
-            sort_id = next(_SORT_SEQ)
-            sort_name = f"StrSort_{sort_id}"
-            member_names = [f"m_{sort_id}_{i}" for i in range(len(literals))]
-            other_sym = f"m_other_{sort_id}"
-            if spec.allowed_values is None:
-                all_syms = [*member_names, other_sym]
+            include_other = spec.allowed_values is None
+            cache_key = (name, len(literals), include_other)
+            if cache_key in _STRING_ENUM_CACHE:
+                enum_sort, enum_consts = _STRING_ENUM_CACHE[cache_key]
             else:
-                all_syms = member_names if member_names else [other_sym]
-            enum_sort, enum_consts = z3.EnumSort(sort_name, all_syms)
+                sort_id = next(_SORT_SEQ)
+                sort_name = f"StrSort_{sort_id}"
+                member_names = [f"m_{sort_id}_{i}" for i in range(len(literals))]
+                other_sym = f"m_other_{sort_id}"
+                if include_other:
+                    all_syms = [*member_names, other_sym]
+                else:
+                    all_syms = member_names if member_names else [other_sym]
+                enum_sort, enum_consts = z3.EnumSort(sort_name, all_syms)
+                _STRING_ENUM_CACHE[cache_key] = (enum_sort, enum_consts)
             by_lit: dict[str, z3.ExprRef] = {}
             to_lit: dict[str, str] = {}
             for idx, lit in enumerate(literals):
