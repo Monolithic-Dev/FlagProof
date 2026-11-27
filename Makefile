@@ -11,7 +11,8 @@ demo:
 	@echo "not implemented yet (phase 6)" && exit 1
 
 gate-parity:
-	@echo "not implemented yet (phase 3)" && exit 1
+	uv run pytest tests/parity -q
+	uv run flagproof parity
 
 gate-scene1:
 	@echo "not implemented yet (phase 4)" && exit 1
