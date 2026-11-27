@@ -24,9 +24,7 @@ def _make_config() -> ConfigModel:
         rules=[
             Rule(
                 type="ALL",
-                conditions=[
-                    Condition(id="1.0.0", operator="EQUAL", property="plan", value="pro")
-                ],
+                conditions=[Condition(id="1.0.0", operator="EQUAL", property="plan", value="pro")],
                 rules=[
                     Rule(
                         type="NONE",

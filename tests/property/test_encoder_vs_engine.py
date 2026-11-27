@@ -1,4 +1,4 @@
-"""Differential property tests (P1): Z3 encoder agrees with Flagsmith engine."""
+"""Differential property tests (P1, P2, P3): Z3 encoder vs Flagsmith engine."""
 
 from __future__ import annotations
 
@@ -18,9 +18,14 @@ from flagproof.config.model import (
     Segment,
     SegmentOverride,
 )
-from flagproof.engine.replay import replay_user
+from flagproof.constants import Verdict
+from flagproof.engine.replay import confirm_violation, replay_user
+from flagproof.invariants.compile import eval_invariant_violation_concrete, invariant_features
+from flagproof.invariants.schema import AllExpr, FeatureAtom, Invariant
 from flagproof.solver.domains import Domains, TraitSpec
 from flagproof.solver.encode import encode_config, evaluate_concrete
+from flagproof.solver.queries import check_invariant
+from flagproof.solver.witness import build_witness
 
 FIXED_SPECS: dict[str, TraitSpec] = {
     "plan": TraitSpec(name="plan", type="string"),
@@ -224,3 +229,71 @@ def test_p1_encoder_equals_engine(config: ConfigModel, user: tuple[dict[str, Any
     expected = replay_user(config, traits, ident)
     got = evaluate_concrete(enc, traits, buckets)
     assert got == expected
+
+
+def _inv_for_config(draw: st.DrawFn, config: ConfigModel) -> Invariant:
+    fnames = sorted(config.features)
+    f1 = config.features[fnames[0]]
+    atom1 = (
+        FeatureAtom(feature=f1.name, serves=draw(st.sampled_from(["A", "B", "control"])))
+        if f1.kind == "multivariate"
+        else FeatureAtom(feature=f1.name, enabled=draw(st.booleans()))
+    )
+    if len(fnames) >= 2 and draw(st.booleans()):
+        f2 = config.features[fnames[1]]
+        atom2 = (
+            FeatureAtom(feature=f2.name, serves=draw(st.sampled_from(["A", "B", "control"])))
+            if f2.kind == "multivariate"
+            else FeatureAtom(feature=f2.name, enabled=draw(st.booleans()))
+        )
+        return Invariant(
+            id="I-001",
+            description="prop 2-feature invariant",
+            severity="high",
+            never=AllExpr(all=[atom1, atom2]),
+        )
+    return Invariant(
+        id="I-001",
+        description="prop 1-feature invariant",
+        severity="high",
+        never=atom1,
+    )
+
+
+@pytest.mark.timeout(300)
+@given(config=st_config(), data=st.data())
+def test_p2_witness_replays_violated(config: ConfigModel, data: st.DataObject) -> None:
+    """P2: Every VIOLATED invariant with a realised identifier replays identically."""
+    inv = _inv_for_config(data.draw, config)
+    domains = Domains.from_config(config, declared=FIXED_SPECS)
+    enc = encode_config(config, domains=domains)
+    res = check_invariant(enc, inv)
+    if res.verdict != Verdict.VIOLATED or res.model is None:
+        return
+
+    witness = build_witness(enc, res.model, invariant_features(inv))
+    if witness.identifier is None:
+        return
+
+    confirmed = confirm_violation(config, inv, witness)
+    assert confirmed.confirmed is True
+
+
+@pytest.mark.timeout(300)
+@given(config=st_config(), data=st.data(), user=st_user())
+def test_p3_proved_has_no_counterexample(
+    config: ConfigModel,
+    data: st.DataObject,
+    user: tuple[dict[str, Any], str],
+) -> None:
+    """P3: When an invariant is PROVED, no concrete user in the real engine violates it."""
+    inv = _inv_for_config(data.draw, config)
+    domains = Domains.from_config(config, declared=FIXED_SPECS)
+    enc = encode_config(config, domains=domains)
+    res = check_invariant(enc, inv)
+    if res.verdict != Verdict.PROVED:
+        return
+
+    traits, ident = user
+    served = replay_user(config, traits, ident)
+    assert eval_invariant_violation_concrete(inv, traits, served, enc.domains.trait_specs) is False
