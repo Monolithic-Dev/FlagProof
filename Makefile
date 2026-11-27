@@ -15,7 +15,7 @@ gate-parity:
 	uv run flagproof parity
 
 gate-scene1:
-	@echo "not implemented yet (phase 4)" && exit 1
+	uv run pytest tests/e2e/test_scene1.py -q
 
 gate-product:
 	@echo "not implemented yet (phase 6)" && exit 1
