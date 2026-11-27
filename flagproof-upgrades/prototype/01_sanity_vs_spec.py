@@ -1,0 +1,13 @@
+from fp_model import *
+print("cells:", len(ALL_CELLS))
+print("base:", check(BASE))
+C1 = op_set_override(BASE, "new_pricing", "eu_legacy_retired", (ON, "control"), "top")
+print("C1 :", check(C1))
+C3 = op_add_condition(BASE, "beta_pro", ("region", "NEQ", "EU"))
+print("C3 :", check(C3))
+AG = op_set_condition_value(BASE, "beta_pro", "SPLIT", 50)
+print("agent split=50 on base:", check(AG))
+W = op_set_priority(BASE, "bulk_discount", "new_signups", "top")
+print("watcher edit:", check(W))
+print("agent split=50 on C1:", check(op_set_condition_value(C1, "beta_pro", "SPLIT", 50), ref=C1))
+print("agent split=100 on C1:", check(op_set_condition_value(C1, "beta_pro", "SPLIT", 100), ref=C1))
