@@ -47,6 +47,7 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+exclude = ["docs", "vendor"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
@@ -59,3 +60,7 @@ warn_unused_configs = true
 [[tool.mypy.overrides]]
 module = ["flagproof.solver.*", "flagproof.config.*"]
 strict = true
+
+[[tool.mypy.overrides]]
+module = ["z3", "z3.*", "flag_engine", "flag_engine.*"]
+ignore_missing_imports = true

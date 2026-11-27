@@ -97,9 +97,7 @@ class FeatureValue(BaseModel):
         total = 0.0
         for variant, pct in v.items():
             if pct < 0.0 or pct > 100.0:
-                raise ValueError(
-                    f"Allocation for {variant!r} must be in [0, 100], got {pct}"
-                )
+                raise ValueError(f"Allocation for {variant!r} must be in [0, 100], got {pct}")
             total += pct
         if total > 100.0 + 1e-9:
             raise ValueError(f"Multivariate allocations sum to {total}, exceeding 100")
@@ -112,6 +110,7 @@ class SegmentOverride(BaseModel):
     segment_id: int
     priority: int
     state: FeatureValue
+    state_id: int | None = None
 
     @field_validator("priority", mode="before")
     @classmethod
@@ -134,6 +133,30 @@ class Prerequisite(BaseModel):
     feature: str
     must_be_enabled: bool = True
     must_serve: str | None = None
+
+
+class ServeState(BaseModel):
+    """Concrete or expected served state for a single feature."""
+
+    enabled: bool
+    value: str | int | bool | None = None
+
+
+class UnsupportedRule(BaseModel):
+    """Record of a rule condition that the solver could not encode exactly."""
+
+    rule_id: str
+    segment: str
+    operator: str
+    reason: str
+
+
+class Coverage(BaseModel):
+    """Rule coverage accounting for an encoding or verification result."""
+
+    rules_total: int
+    rules_supported: int
+    unsupported: list[UnsupportedRule] = Field(default_factory=list)
 
 
 class Feature(BaseModel):
@@ -166,18 +189,14 @@ class ConfigModel(BaseModel):
         if not matches:
             raise UsageError(f"Unknown segment {name!r}")
         if len(matches) > 1:
-            raise UsageError(
-                f"Duplicate segment name {name!r}; cannot address unambiguously"
-            )
+            raise UsageError(f"Duplicate segment name {name!r}; cannot address unambiguously")
         return matches[0]
 
     def feature_by_name(self, name: str) -> Feature:
         """Resolve a feature by unique name or raise UsageError (E-07)."""
         matches = [feat for feat in self.features.values() if feat.name == name]
         if len(matches) > 1:
-            raise UsageError(
-                f"Duplicate feature name {name!r}; cannot address unambiguously"
-            )
+            raise UsageError(f"Duplicate feature name {name!r}; cannot address unambiguously")
         feat = self.features.get(name)
         if feat is None:
             if matches:
@@ -230,9 +249,7 @@ def _parse_rule(raw_rule: dict[str, Any], segment_id: int, path: str) -> Rule:
     return Rule(type=raw_type, conditions=conditions, rules=nested)
 
 
-def _parse_feature_value(
-    fs: dict[str, Any], path: str
-) -> tuple[FeatureValue, list[str]]:
+def _parse_feature_value(fs: dict[str, Any], path: str) -> tuple[FeatureValue, list[str]]:
     if RAW["enabled"] not in fs:
         raise FetchError(f"document missing {path}.{RAW['enabled']}")
     enabled = bool(fs[RAW["enabled"]])
@@ -384,8 +401,15 @@ def from_environment_document(
                 for v in ov_variants:
                     if v not in target_feat.values:
                         target_feat.values.append(v)
+            ov_state_id_raw = raw_ov.get(RAW["state_id"])
+            ov_state_id = int(ov_state_id_raw) if ov_state_id_raw is not None else None
             target_feat.overrides.append(
-                SegmentOverride(segment_id=seg_id, priority=priority_raw, state=ov_fv)
+                SegmentOverride(
+                    segment_id=seg_id,
+                    priority=priority_raw,
+                    state=ov_fv,
+                    state_id=ov_state_id,
+                )
             )
 
     for feat in features.values():
