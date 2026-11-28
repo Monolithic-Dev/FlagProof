@@ -60,7 +60,7 @@ class Receipt(BaseModel):
 
 
 def _canonical_receipt_id(receipt: Receipt) -> str:
-    payload = receipt.model_dump(by_alias=True, exclude={"receipt_id"})
+    payload = receipt.model_dump(by_alias=True, exclude={"receipt_id", "created_at"})
     raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return "sha256:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()
 

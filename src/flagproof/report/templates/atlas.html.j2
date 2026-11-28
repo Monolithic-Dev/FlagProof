@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Flagproof Atlas — {{ report.environment }}</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --fg: #f8fafc; --muted: #94a3b8; --red: #ef4444; --green: #22c55e; --accent: #38bdf8; --border: #334155; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.5; padding: 24px; }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 20px; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #1e293b; border: 1px solid var(--border); }
+    .banner { background: #451a03; border: 1px solid #f59e0b; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; }
+    table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 10px; overflow: hidden; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    tr.violated { outline: 2px solid var(--red); background: rgba(239, 68, 68, 0.12); }
+    .chip { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; margin: 2px; background: #0f172a; border: 1px solid var(--border); }
+    .chip.on { border-color: var(--green); }
+    .bar-wrap { width: 96px; height: 8px; background: #0f172a; border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 6px; }
+    .bar { height: 100%; background: var(--accent); }
+    .viol-tag { color: #fecaca; font-weight: 700; font-size: 12px; }
+    details summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+    footer { margin-top: 24px; color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <div>
+        <h1>Flagproof Reachable-State Atlas</h1>
+        <p>Environment <code>{{ report.environment }}</code> · Config <code>{{ report.config_sha256[:18] }}</code></p>
+      </div>
+      <div>
+        <span class="badge">{{ report.reachable_count }} of {{ report.theoretical_combinations }} reachable</span>
+        <span class="badge">rules {{ report.coverage.rules_supported }}/{{ report.coverage.rules_total }}</span>
+      </div>
+    </header>
+
+    {% if report.truncated %}
+    <div class="banner" role="alert">Not all states shown (capped at limit).</div>
+    {% endif %}
+
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Overlap Depth</th>
+          <th>Served Feature States</th>
+          <th>Status</th>
+          <th>Witness</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in report.states %}
+        <tr class="{% if entry.violated_invariants %}violated{% endif %}">
+          <td>S{{ loop.index }}</td>
+          <td>
+            <strong>{% if entry.depth_upper_bound %}≤ {% endif %}{{ entry.overlap_depth }}</strong>
+            <span class="bar-wrap"><span class="bar" style="width: {{ ((entry.overlap_depth / max_depth) * 100) | int }}%"></span></span>
+          </td>
+          <td>
+            {% for fname in report.features %}
+              {% set st = entry.served[fname] %}
+              <span class="chip {% if st.enabled %}on{% endif %}">{{ fname }}={{ st.value if st.value is not none else ('on' if st.enabled else 'off') }}</span>
+            {% endfor %}
+          </td>
+          <td>
+            {% if entry.violated_invariants %}
+              <span class="viol-tag">VIOLATED: {{ entry.violated_invariants | join(', ') }}</span>
+            {% else %}
+              OK
+            {% endif %}
+          </td>
+          <td>
+            {% if entry.witness %}
+            <details>
+              <summary>{{ entry.witness.identifier or 'traits only' }}</summary>
+              <code>{{ entry.witness.traits }}</code>
+            </details>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <footer>Generated offline by Flagproof. Zero external network requests.</footer>
+  </main>
+</body>
+</html>

@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import re
+
 import z3
 
 from flagproof.constants import SOLVER_TIMEOUT_MS
+
+_Z3_INDEXED_CTOR_RE = re.compile(r"\(_\s+(\w+)\s+\1\)")
 
 
 def query_to_smt2(
@@ -19,7 +23,7 @@ def query_to_smt2(
     solver.set("timeout", timeout_ms)
     for formula in formulas:
         solver.add(formula.translate(ctx))
-    body = str(solver.to_smt2()).strip()
+    body = _Z3_INDEXED_CTOR_RE.sub(r"\1", str(solver.to_smt2()).strip())
     if not body.startswith("(set-logic"):
         body = f"(set-logic ALL)\n{body}"
     if "(check-sat)" not in body:

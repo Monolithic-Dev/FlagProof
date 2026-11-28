@@ -32,6 +32,7 @@ from flagproof.constants import (
 from flagproof.errors import UsageError
 from flagproof.invariants.parser import load_invariants
 from flagproof.report.pr_comment import render_pr_comment
+from flagproof.watch.snapshots import archive_snapshot
 from flagproof.watch.state import DEFAULT_STATE_PATH, WatchState, load_state, save_state
 
 ALERT_REPEAT_SECONDS = 24 * 3600.0
@@ -148,6 +149,7 @@ def watch_step(
     invariants_path: Path,
     state: WatchState,
     state_path: Path = DEFAULT_STATE_PATH,
+    prev_config: ConfigModel | None = None,
     open_draft: bool = False,
     repo: str | None = None,
     github_token: str | None = None,
@@ -197,6 +199,11 @@ def watch_step(
                 config.raw,
                 sha,
                 snapshots_dir=snapshots_dir or Path(".flagproof/snapshots"),
+            )
+            archive_snapshot(
+                config.raw,
+                sha,
+                snapshots_dir=(snapshots_dir or Path(".flagproof/snapshots")) / "history",
             )
         except OSError:
             pass
@@ -274,10 +281,23 @@ def watch_step(
             )
             w_id = first.witness.identifier if first.witness else ""
             actor_part = f" by {actor}" if actor else ""
+            culprit_line = ""
+            if prev_config is not None:
+                try:
+                    from flagproof.checks.culprit import behavioural_diff
+
+                    bdiff = behavioural_diff(prev_config, config, inv_file, timeout_ms=timeout_ms)
+                    if bdiff.culprit_summary:
+                        culprit_line = bdiff.culprit_summary
+                except Exception:  # noqa: BLE001
+                    pass
+
             msg_lines = [
                 f"environment changed ({prev_sha[:12] or 'init'} -> {sha[:12]}){actor_part}",
                 f"{first.invariant_id} VIOLATED witness: {w_traits} id={w_id} confirmed",
             ]
+            if culprit_line:
+                msg_lines.append(culprit_line)
             if pr_url:
                 msg_lines.append(f"Draft fix PR opened: {pr_url} (draft, not applied)")
             elif plan_msg_note:

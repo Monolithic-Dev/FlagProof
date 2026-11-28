@@ -134,6 +134,10 @@ def build_witness(
     """Build a deterministic concrete Witness user from a Z3 satisfying model."""
     traits = _extract_traits(enc, model)
     relevant_keys = _relevant_bucket_keys(enc, features)
+    if extra_thresholds:
+        for k in sorted(extra_thresholds, key=str):
+            if k in enc.domains.buckets and k not in relevant_keys:
+                relevant_keys.append(k)
 
     merged_thresholds: dict[int | str, set[float]] = {
         k: set(v) for k, v in enc.bucket_thresholds.items()

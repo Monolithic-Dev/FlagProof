@@ -1,0 +1,11 @@
+{
+  "environment": "demo",
+  "actions": [
+    {
+      "kind": "set_override_priority",
+      "feature": "recs_v2",
+      "segment": "employee",
+      "priority": "top"
+    }
+  ]
+}
