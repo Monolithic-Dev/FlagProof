@@ -84,6 +84,9 @@
   <section class="card-section">
     <h3>Why a sample check misses it</h3>
     <p>Matches <strong>{{ w.roster_matches[0] }} of {{ "{:,}".format(w.roster_matches[1]) }}</strong> roster users.</p>
+    {% if w.roster_weighted_share is not none %}
+    <p>Weighted population share: <strong>{{ "%.2f%%"|format(w.roster_weighted_share * 100) }}</strong>.</p>
+    {% endif %}
   </section>
   {% endif %}
   {% endif %}

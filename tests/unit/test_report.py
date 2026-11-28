@@ -74,6 +74,20 @@ def test_roster_line_only_when_given() -> None:
     assert "0 of 5" in html_yes
 
 
+def test_weighted_roster_share_is_reported() -> None:
+    cfg, _ = load_config(document=DEMO_DOC)
+    inv_file = load_invariants(DEMO_INV, cfg)
+    roster = [
+        {"traits": {"region": "EU", "plan": "pro"}, "weight": 3},
+        {"traits": {"region": "US", "plan": "free"}, "weight": 1},
+    ]
+    doc = verify(cfg, inv_file, roster=roster)
+    finding = next(f for f in doc.findings if f.invariant_id == "I-001")
+    assert finding.witness is not None
+    assert finding.witness.roster_matches == (0, 2)
+    assert finding.witness.roster_weighted_share == 0.0
+
+
 def test_ai_label_present_when_explanation() -> None:
     cfg, _ = load_config(document=DEMO_DOC)
     inv_file = load_invariants(DEMO_INV, cfg)

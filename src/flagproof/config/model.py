@@ -175,6 +175,7 @@ class Witness(BaseModel):
     buckets: dict[str, BucketNote] = Field(default_factory=dict)
     served: dict[str, ServeState] = Field(default_factory=dict)
     roster_matches: tuple[int, int] | None = None
+    roster_weighted_share: float | None = None
 
 
 class Feature(BaseModel):
