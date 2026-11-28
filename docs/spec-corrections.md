@@ -12,3 +12,5 @@ This file records corrections and clarifications discovered against the initial 
    - Placed in `src/flagproof/config/model.py` so `engine/replay.py` remains free of `solver/` imports (`project-structure.md` §2).
 4. **Empty `ALL`/`ANY`/`NONE` rule node semantics (`edge-cases.md` E-15):**
    - Verified directly against `flagsmith-flag-engine==11.1.2`: `ANY` with empty `conditions` evaluates `conds_match` as `True`, combined as `conds_match and rules_match`.
+5. **Added `src/flagproof/agents/explainer.py` and `prompts/explainer.system.md` (Phase 7):**
+   - Added missing module and system prompt to `docs/project-structure.md` §1 to match `ai-pipeline.md` §6 and Phase 7 breakdown.
