@@ -8,4 +8,4 @@
 - **Unsupported operators observed:** `IN` (102)
 - **Lint findings across corpus:** `204`
 - **Reachable Atlas states summed (<= 8 features):** `3060`
-- **Elapsed:** `103.46s`
+- **Elapsed:** `44.70s`
