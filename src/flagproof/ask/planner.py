@@ -6,6 +6,8 @@ import os
 import re
 from typing import Any
 
+from pydantic import BaseModel
+
 from flagproof.ask.ir import (
     CanEverQuery,
     DeadQuery,
@@ -219,9 +221,11 @@ def plan_question(
             "traits": sorted(inv_file.traits),
         }
         payload = {"question": question[:400], "schema_summary": structural_summary}
-        adapter: TypeAdapter[Query] = TypeAdapter(Query)
+        class _QueryEnvelope(BaseModel):
+            query: Query
+
         return call_structured(
-            system_prompt=sys_prompt,
-            user_payload=payload,
-            response_model=adapter,  # type: ignore[arg-type]
-        )
+            system=sys_prompt,
+            data=payload,
+            schema=_QueryEnvelope,
+        ).query

@@ -103,7 +103,8 @@ def _load_replay(replay_dir: Path, req_hash: str, tool_name: str) -> dict[str, A
         if candidate.is_file():
             loaded = json.loads(candidate.read_text(encoding="utf-8"))
             if isinstance(loaded, dict):
-                return loaded.get("response", loaded)
+                res = loaded.get("response", loaded)
+                return res if isinstance(res, dict) else None
     # Also scan fixtures containing matching request_hash metadata
     for fp in sorted(replay_dir.glob("*.json")):
         try:
@@ -111,7 +112,8 @@ def _load_replay(replay_dir: Path, req_hash: str, tool_name: str) -> dict[str, A
         except (OSError, ValueError):
             continue
         if isinstance(loaded, dict) and loaded.get("request_hash") == req_hash:
-            return loaded.get("response", loaded)
+            res = loaded.get("response", loaded)
+            return res if isinstance(res, dict) else None
     return None
 
 
@@ -175,7 +177,6 @@ def call_structured(
                 raw_resp = client.messages.create(
                     model=model,
                     max_tokens=LLM_MAX_OUTPUT_TOKENS,
-                    temperature=0,
                     system=system,
                     tools=[
                         {
