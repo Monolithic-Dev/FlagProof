@@ -31,6 +31,7 @@ MODELLING_GAPS: tuple[str, ...] = (
 
 MCP_INSTRUCTIONS = (
     "Before changing any Flagsmith flag, call flagproof_verify_change. "
+    "Check verdict, tier, and receipt_id on PROVED diffs and quote them for sign-off. "
     "Never apply a change whose verdict is VIOLATED. "
     "If it is VIOLATED, read the witness, revise, and call again. "
     "You cannot approve invariants."

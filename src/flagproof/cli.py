@@ -28,11 +28,13 @@ from flagproof.checks.verify import FindingsDoc, exit_code_for, verify
 from flagproof.config.loader import load_config
 from flagproof.constants import (
     EXIT_OK,
+    EXIT_UNKNOWN,
     EXIT_USAGE_ERROR,
     EXIT_VIOLATED,
     MAX_FIX_CANDIDATES,
     SOLVER_TIMEOUT_MS,
     CandidateStatus,
+    PreflightVerdict,
     Verdict,
 )
 from flagproof.engine.parity import DEFAULT_ENGINE_TEST_DATA, run_parity
@@ -1180,6 +1182,173 @@ def apply_cmd(
                 f"verified: {res.invariants_proved}/{res.invariants_total} invariants PROVED"
             )
         raise typer.Exit(EXIT_OK)
+    except FlagproofError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from exc
+
+
+@app.command("interlock")
+def interlock_cmd(
+    environment: Annotated[
+        str | None,
+        typer.Option("--environment", "-e", envvar="FLAGPROOF_ENVIRONMENT"),
+    ] = None,
+    invariants: Annotated[
+        Path,
+        typer.Option("--invariants", "-i", envvar="FLAGPROOF_INVARIANTS"),
+    ] = Path("flagproof.yaml"),
+    document: Annotated[
+        Path | None,
+        typer.Option("--document", "-d", envvar="FLAGPROOF_DOCUMENT"),
+    ] = None,
+    print_settings: Annotated[
+        bool,
+        typer.Option("--print-settings", help="Print Claude Code PreToolUse settings JSON."),
+    ] = False,
+    server_name: Annotated[
+        str,
+        typer.Option("--server-name", help="MCP server name used in PreToolUse matcher."),
+    ] = "flagsmith",
+) -> None:
+    """Fail-closed Claude Code PreToolUse Interlock hook for Flagsmith MCP writes."""
+    if print_settings:
+        from flagproof.interlock.settings import render_claude_settings
+
+        typer.echo(
+            render_claude_settings(server_name=server_name, environment=environment or "demo"),
+            nl=False,
+        )
+        raise typer.Exit(EXIT_OK)
+
+    from flagproof.interlock.hook import main_interlock
+
+    code = main_interlock(environment=environment, invariants_path=invariants, document=document)
+    raise typer.Exit(code)
+
+
+receipt_app = typer.Typer(help="Inspect stored Flagproof verification receipts.")
+app.add_typer(receipt_app, name="receipt")
+
+
+@receipt_app.command("show")
+def receipt_show_cmd(
+    receipt_id: Annotated[str, typer.Argument(help="Full receipt sha256 or prefix.")],
+    receipts_dir: Annotated[
+        Path,
+        typer.Option("--dir", help="Directory holding receipt JSON files."),
+    ] = Path(".flagproof/receipts"),
+) -> None:
+    """Print a stored hash-bound verification receipt as JSON."""
+    from flagproof.receipt import load_receipt
+
+    try:
+        rec = load_receipt(receipt_id, receipts_dir=receipts_dir)
+        typer.echo(json.dumps(rec.model_dump(mode="json", by_alias=True), indent=2))
+        raise typer.Exit(EXIT_OK)
+    except FlagproofError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from exc
+
+
+@app.command("preflight")
+def preflight_cmd(
+    experiment: Annotated[
+        Path,
+        typer.Option("--experiment", help="Experiment spec YAML/JSON file."),
+    ],
+    document: Annotated[
+        Path | None,
+        typer.Option("--document", "-d", envvar="FLAGPROOF_DOCUMENT"),
+    ] = None,
+    invariants: Annotated[
+        Path,
+        typer.Option("--invariants", "-i", envvar="FLAGPROOF_INVARIANTS"),
+    ] = Path("flagproof.yaml"),
+    environment: Annotated[
+        str | None,
+        typer.Option("--environment", "-e", envvar="FLAGPROOF_ENVIRONMENT"),
+    ] = None,
+    output_format: Annotated[
+        str,
+        typer.Option("--format", help="Output format: text or json."),
+    ] = "text",
+) -> None:
+    """Run E1..E4 Experiment Pre-flight checks before launching an experiment."""
+    from flagproof.checks.preflight import load_experiment_spec, preflight_experiment
+    from flagproof.report.preflight_card import render_preflight_text
+
+    try:
+        cfg, _ = load_config(
+            document=document,
+            environment=environment,
+            api_url=os.getenv("FLAGSMITH_API_URL", "https://api.flagsmith.com"),
+            server_key=os.getenv("FLAGSMITH_SERVER_KEY"),
+        )
+        inv_file = load_invariants(invariants, cfg, override_environment=environment)
+        spec = load_experiment_spec(experiment)
+        res = preflight_experiment(cfg, inv_file, spec, timeout_ms=SOLVER_TIMEOUT_MS)
+        if output_format.lower() == "json":
+            typer.echo(res.model_dump_json(by_alias=True, indent=2))
+        else:
+            typer.echo(render_preflight_text(res))
+
+        if res.verdict == PreflightVerdict.CLEAN:
+            raise typer.Exit(EXIT_OK)
+        if res.verdict == PreflightVerdict.BLOCKED:
+            raise typer.Exit(EXIT_VIOLATED)
+        raise typer.Exit(EXIT_UNKNOWN)
+    except FlagproofError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from exc
+
+
+@app.command("ramp")
+def ramp_cmd(
+    plan: Annotated[
+        Path,
+        typer.Option("--plan", help="Ramp plan YAML file (ramp-beta-pro.yaml)."),
+    ],
+    document: Annotated[
+        Path | None,
+        typer.Option("--document", "-d", envvar="FLAGPROOF_DOCUMENT"),
+    ] = None,
+    invariants: Annotated[
+        Path,
+        typer.Option("--invariants", "-i", envvar="FLAGPROOF_INVARIANTS"),
+    ] = Path("flagproof.yaml"),
+    environment: Annotated[
+        str | None,
+        typer.Option("--environment", "-e", envvar="FLAGPROOF_ENVIRONMENT"),
+    ] = None,
+    output_format: Annotated[
+        str,
+        typer.Option("--format", help="Output format: text or json."),
+    ] = "text",
+) -> None:
+    """Prove all split percentages along a rollout ramp in one symbolic solver query."""
+    from flagproof.checks.ramp import check_ramp, load_ramp_plan
+    from flagproof.report.preflight_card import render_ramp_text
+
+    try:
+        cfg, _ = load_config(
+            document=document,
+            environment=environment,
+            api_url=os.getenv("FLAGSMITH_API_URL", "https://api.flagsmith.com"),
+            server_key=os.getenv("FLAGSMITH_SERVER_KEY"),
+        )
+        inv_file = load_invariants(invariants, cfg, override_environment=environment)
+        ramp_plan = load_ramp_plan(plan)
+        res = check_ramp(cfg, inv_file, ramp_plan, timeout_ms=SOLVER_TIMEOUT_MS)
+        if output_format.lower() == "json":
+            typer.echo(res.model_dump_json(by_alias=True, indent=2))
+        else:
+            typer.echo(render_ramp_text(res))
+
+        if res.verdict == Verdict.PROVED:
+            raise typer.Exit(EXIT_OK)
+        if res.verdict == Verdict.VIOLATED:
+            raise typer.Exit(EXIT_VIOLATED)
+        raise typer.Exit(EXIT_UNKNOWN)
     except FlagproofError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(exc.exit_code) from exc
