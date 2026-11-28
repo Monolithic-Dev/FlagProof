@@ -1,0 +1,103 @@
+{
+  "date": "2026-11-28",
+  "n_proposals": 16,
+  "elapsed_s": 3.835,
+  "results": [
+    {
+      "id": "B01",
+      "verdict": "PROVED",
+      "tier": "T2",
+      "receipt_id": "sha256:9f11d1923dfbf9dfd0aa477c4f68972c8fe79acdc75405b378e598e8b1b94267"
+    },
+    {
+      "id": "B02",
+      "verdict": "PROVED",
+      "tier": "T2",
+      "receipt_id": "sha256:6102d08150842b21112380cf2db714c9e7f51a16e8ef2b6c3255b0bc1deb7b24"
+    },
+    {
+      "id": "B03",
+      "verdict": "PROVED",
+      "tier": "T2",
+      "receipt_id": "sha256:a8d078309c66aa052b89457e12d8115a2473e477d9c3b0d72a31b339293ca160"
+    },
+    {
+      "id": "B04",
+      "verdict": "VIOLATED",
+      "tier": "T3",
+      "receipt_id": "sha256:cd66876d4a4a05416e19342d9b8fa087ecf151e14bd825ee8e62f6d266253f80"
+    },
+    {
+      "id": "B05",
+      "verdict": "PROVED",
+      "tier": "T2",
+      "receipt_id": "sha256:b0c36109970d57b85018fd55239e96a31bb5e5d95dcf8451e4ef1c84f59000e5"
+    },
+    {
+      "id": "B06",
+      "verdict": "PROVED",
+      "tier": "T2",
+      "receipt_id": "sha256:9fb330d3dbf078afda0af12939e023ad9097d47a1888dc38a875a533cd4cd118"
+    },
+    {
+      "id": "B07",
+      "verdict": "VIOLATED",
+      "tier": "T3",
+      "receipt_id": "sha256:6950ac944e2ef6b6ed45c48f5160d55a0062e4e6ef8d9cde4b6a20ff30e17083"
+    },
+    {
+      "id": "B08",
+      "verdict": "VIOLATED",
+      "tier": "T3",
+      "receipt_id": "sha256:accb816e200f164910e6d2a6cdbb9c0c1d5677363835b87e76a9521829abd75d"
+    },
+    {
+      "id": "B09",
+      "verdict": "VIOLATED",
+      "tier": "T3",
+      "receipt_id": "sha256:06849a55002270bd8208ebfbd81f9ff6de60338ce122448628befe3dad6314f9"
+    },
+    {
+      "id": "B10",
+      "verdict": "PROVED",
+      "tier": "T2",
+      "receipt_id": "sha256:589af4987302f9691194b904e22eae54544a716659d127ebbce60b05baab5670"
+    },
+    {
+      "id": "B11",
+      "verdict": "PROVED",
+      "tier": "T0",
+      "receipt_id": "sha256:5e168f33745d38a494d5804c7f02d1bf275922c074478b6411561318c4a547ff"
+    },
+    {
+      "id": "B12",
+      "verdict": "PROVED",
+      "tier": "T1",
+      "receipt_id": "sha256:45378559df559edc7cf163d004bdce070f2fe83f65cd737b00c62a0a879dcec9"
+    },
+    {
+      "id": "B13",
+      "verdict": "VIOLATED",
+      "tier": "T3",
+      "receipt_id": "sha256:be7c3e614f2e0db3999dce76fcf177de013b13cdcbb593addb58112d588a0c87"
+    },
+    {
+      "id": "B14",
+      "verdict": "VIOLATED",
+      "tier": "T3",
+      "receipt_id": "sha256:74838b130b8f1a829638a3a820ce2428c7e9402c18d64ef7759758774f7a728e"
+    },
+    {
+      "id": "B15",
+      "verdict": "VIOLATED",
+      "tier": "T3",
+      "receipt_id": "sha256:69a06c0111f88c9ae2fcb9472879e1bffa81d56afba83829e41a472f337ab18e"
+    },
+    {
+      "id": "B16",
+      "verdict": "PROVED",
+      "tier": "T0",
+      "receipt_id": "sha256:7b7c2ec00f14bc7d244b3dd7a83a3bd4bacf3ab6fb56a47b985be9e016f3fe0a"
+    }
+  ]
+}

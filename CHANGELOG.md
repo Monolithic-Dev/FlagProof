@@ -14,6 +14,12 @@ Initial hackathon release (**Flagsmith x WeMakeDevs "Toggle Wars" — Track 02**
 - **CLI, Single-File HTML Report & MCP Server (`FR-12`..`FR-14`):** Full Typer CLI (`verify`, `diff`, `fix`, `prove`, `lint`, `explain`, `report`, `parity`, `propose-invariant`, `watch`, `apply`, `mcp`), accessible offline HTML witness report, PR comment renderer, and 5 read-only MCP tools over stdio and streamable HTTP.
 - **Aliased Agents & Prompt-Injection Guard (`FR-19`, `FR-20`):** Policy Writer, Fixer, and Explainer with alias isolation (`seg_NNN`, `feat_NNN`, `var_NNN`), no-leak guards, retry/fallback, and semantic equivalence tests.
 - **Human Sign-Off CI, Applier with Rollback & Live Watcher (`FR-15`, `FR-17`, `FR-18`, `FR-21`):** Composite `action.yml`, bot author guard (`scripts/author_guard.py`), `CODEOWNERS`, CI-gated `flagproof apply` with `FLAGSMITH_ADMIN_KEY` isolation and automatic reverse rollback, HMAC-SHA256 rate-limited webhook handler, and continuous `flagproof watch` with draft fix PR creation.
+
+## [0.2.0] - 2026-11-28
+
+Track 02 Upgrades (`U1`–`U12`, `FR-27`..`FR-38`).
+
+### Added
 - **Track 02 Upgrades (`FR-27`..`FR-38`):**
   - **U1/U2 Interlock, Receipts & Risk Tiers:** Fail-closed `PreToolUse` hook (`flagproof interlock`), `.claude/settings.json`, hash-bound `flagproof.receipt/1`, and `T0..T3` exposure tiers (`checks/exposure.py`, `receipt.py`).
   - **U3/U4 Experiment Pre-flight & Symbolic Ramp:** Arm-invariant checks (`E1`), override cohort pinning (`E2`), reachability (`E3`), and single-query percentage ramp proof with `z3.Optimize` (`flagproof preflight`, `flagproof ramp`).
