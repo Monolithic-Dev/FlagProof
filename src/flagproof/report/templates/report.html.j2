@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flagproof Verification Report &mdash; {{ doc.environment }}</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --border: #cbd5e1;
+      --fg: #0f172a;
+      --muted: #475569;
+      --red: #991b1b;
+      --red-bg: #fef2f2;
+      --green: #166534;
+      --green-bg: #f0fdf4;
+      --amber: #92400e;
+      --amber-bg: #fffbeb;
+      --code-bg: #e2e8f0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --surface: #1e293b;
+        --border: #334155;
+        --fg: #f8fafc;
+        --muted: #cbd5e1;
+        --red: #fca5a5;
+        --red-bg: #450a0a;
+        --green: #86efac;
+        --green-bg: #052e16;
+        --amber: #fcd34d;
+        --amber-bg: #451a03;
+        --code-bg: #334155;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0 auto;
+      padding: 1.5rem 1rem 3rem;
+      max-width: 760px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: var(--code-bg);
+      padding: 0.1em 0.35em;
+      border-radius: 4px;
+      font-size: 0.9em;
+    }
+    .page-header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1rem;
+      margin-bottom: 1rem;
+    }
+    .page-header h1 { margin: 0 0 0.35rem; font-size: 1.4rem; }
+    .meta-strip, .summary-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+    .summary-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      margin-bottom: 1.5rem;
+      color: var(--fg);
+      font-weight: 600;
+    }
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      margin-bottom: 1.25rem;
+      overflow: hidden;
+    }
+    .violated-card { border-left: 5px solid var(--red); }
+    .card-header { padding: 0.9rem 1rem; border-bottom: 1px solid var(--border); }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-weight: 700; }
+    .verdict-badge { padding: 0.15rem 0.5rem; border-radius: 4px; font-size: 0.85rem; }
+    .verdict-badge.violated { background: var(--red-bg); color: var(--red); }
+    .verdict-badge.proved { background: var(--green-bg); color: var(--green); }
+    .verdict-badge.unknown { background: var(--amber-bg); color: var(--amber); }
+    .inv-desc { margin: 0.4rem 0 0; }
+    .card-section { padding: 0.85rem 1rem; border-bottom: 1px solid var(--border); }
+    .card-section:last-child { border-bottom: none; }
+    .card-section h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+    .section-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .oracle-badge { color: var(--green); font-weight: 600; font-size: 0.9rem; }
+    .kv-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    .kv-table th, .kv-table td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--border); }
+    .kv-table thead th { color: var(--muted); font-weight: 600; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .ai-box { background: var(--bg); }
+    .fix-list { margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.75rem; }
+    .fix-item { padding: 0.65rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
+    .fix-item.rejected { opacity: 0.78; }
+    .action-list { margin: 0.4rem 0; padding-left: 1.25rem; }
+    .badge { display: inline-block; padding: 0.15rem 0.45rem; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); font-size: 0.85rem; margin-right: 0.35rem; }
+    .proof-list, .lint-list { list-style: none; padding: 0; margin: 0 0 1.5rem; }
+    .proof-list li, .lint-list li {
+      padding: 0.6rem 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      margin-bottom: 0.5rem;
+    }
+    .page-footer {
+      margin-top: 2rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    @media print {
+      .card { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="page-header">
+    <h1>Flagproof Verification Report</h1>
+    <div class="meta-strip">
+      <span>Environment: <strong>{{ doc.environment }}</strong></span>
+      <span>Config: <code>{{ doc.config_sha256[:19] }}</code></span>
+      <span>Generated: {{ doc.generated_at }}</span>
+      <span>flagproof {{ doc.tool.version }} &middot; engine {{ doc.tool.engine_version }} &middot; z3 {{ doc.tool.z3_version }}</span>
+    </div>
+  </header>
+
+  <main>
+    <section aria-label="Verification summary" class="summary-strip">
+      <span>&#x2716; {{ doc.summary.violated }} violated</span>
+      <span>&#x2714; {{ doc.summary.proved }} proved</span>
+      <span>? {{ doc.summary.unknown }} unknown</span>
+      <span>&middot; Coverage: {{ doc.coverage.rules_supported }} / {{ doc.coverage.rules_total }} rules</span>
+    </section>
+
+    {% if violated_findings %}
+    <section aria-label="Violated invariants">
+      <h2>Violated Invariants</h2>
+      {% for finding in violated_findings %}
+      {% include "witness_card.html.j2" %}
+      {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if unknown_findings %}
+    <section aria-label="Unknown invariants">
+      <h2>Unknown Invariants</h2>
+      <ul class="proof-list">
+        {% for f in unknown_findings %}
+        <li>
+          <span class="verdict-badge unknown">? UNKNOWN</span>
+          <strong>{{ f.invariant_id or f.id }}</strong> ({{ f.severity.value }}) &mdash; {{ f.reason or "unknown" }}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    {% if proved_findings %}
+    <section aria-label="Proved invariants">
+      <h2>Proved Invariants</h2>
+      <ul class="proof-list">
+        {% for f in proved_findings %}
+        <li>
+          <span class="verdict-badge proved">&#x2714; PROVED</span>
+          <strong>{{ f.invariant_id or f.id }}</strong> ({{ f.severity.value }}):
+          Proved for every possible user under the supported operators:
+          {{ f.coverage.rules_supported }} of {{ f.coverage.rules_total }} rules covered,
+          {{ f.coverage.unsupported|length }} unsupported.
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    {% if lint %}
+    <section aria-label="Dead-rule lint findings">
+      <h2>Lint Findings</h2>
+      <ul class="lint-list">
+        {% for item in lint %}
+        <li>
+          <strong>{{ item.id }}</strong> [{{ item.lint }}]: {{ item.detail }}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </main>
+
+  <footer class="page-footer">
+    <h2>Not covered</h2>
+    {% if doc.notes %}
+    <ul>
+      {% for note in doc.notes %}
+      <li>{{ note }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if doc.coverage.unsupported %}
+    <p>Unsupported operators ({{ doc.coverage.unsupported|length }}):
+      {% for u in doc.coverage.unsupported %}
+      <code>{{ u.segment }}:{{ u.operator }}</code>{% if not loop.last %}, {% endif %}
+      {% endfor %}
+    </p>
+    {% endif %}
+    <ul>
+      {% for gap in modelling_gaps %}
+      <li>{{ gap }}</li>
+      {% endfor %}
+    </ul>
+    <p>{{ offline_footer }}</p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,158 @@
+<article class="card violated-card" aria-labelledby="card-{{ finding.id }}">
+  <header class="card-header">
+    <div class="badge-row">
+      <span class="verdict-badge violated">&#x2716; VIOLATED</span>
+      <span class="sep" aria-hidden="true">&middot;</span>
+      <span class="severity">{{ finding.severity.value }}</span>
+      <span class="sep" aria-hidden="true">&middot;</span>
+      <span class="inv-id" id="card-{{ finding.id }}">{{ finding.invariant_id or finding.id }}</span>
+    </div>
+    {% if finding.description %}
+    <p class="inv-desc">{{ finding.description }}</p>
+    {% endif %}
+  </header>
+
+  {% if finding.witness %}
+  {% set w = finding.witness %}
+  <section class="card-section">
+    <h3>A user like this exists</h3>
+    <table class="kv-table">
+      <thead>
+        <tr>
+          <th scope="col">Attribute</th>
+          <th scope="col">Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for k, v in w.traits.items() %}
+        <tr>
+          <th scope="row">{{ k }}</th>
+          <td><code>{{ v }}</code></td>
+        </tr>
+        {% endfor %}
+        <tr>
+          <th scope="row">identifier</th>
+          <td>
+            <code>{{ w.identifier or "unrealised" }}</code>
+            {% if w.buckets %}
+            <span class="muted">
+              ({% for bk, note in w.buckets.items() %}bucket {{ "%.1f"|format(note.value) }} / 100, {{ note.rule }}{% if not loop.last %}; {% endif %}{% endfor %})
+            </span>
+            {% endif %}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card-section">
+    <div class="section-head">
+      <h3>What the real Flagsmith engine serves this user</h3>
+      <span class="oracle-badge">{% if finding.status and finding.status.value == "CONFIRMED" %}&#x2714; confirmed by the Flagsmith engine{% else %}? unconfirmed{% endif %}</span>
+    </div>
+    <table class="kv-table">
+      <thead>
+        <tr>
+          <th scope="col">Feature</th>
+          <th scope="col">State</th>
+          <th scope="col">Decided by</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for fname, st in w.served.items() %}
+        <tr>
+          <th scope="row"><code>{{ fname }}</code></th>
+          <td>
+            {% if st.enabled %}enabled{% else %}disabled{% endif %}
+            {% if st.value is not none %} <code>{{ st.value }}</code>{% endif %}
+          </td>
+          <td class="muted">
+            {% set db_map = decided_by.get(finding.id, {}) if decided_by else {} %}
+            {% if fname in db_map %}
+            &#x2190; {{ db_map[fname].decided_by }}
+            {% else %}
+            &#x2190; environment_default
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  {% if roster_note and w.roster_matches %}
+  <section class="card-section">
+    <h3>Why a sample check misses it</h3>
+    <p>Matches <strong>{{ w.roster_matches[0] }} of {{ "{:,}".format(w.roster_matches[1]) }}</strong> roster users.</p>
+  </section>
+  {% endif %}
+  {% endif %}
+
+  {% if finding.explanation %}
+  <section class="card-section ai-box">
+    <h3>AI-written explanation (not verified)</h3>
+    <p>{{ finding.explanation }}</p>
+  </section>
+  {% endif %}
+
+  {% set fix_res = fixes.get(finding.id) if fixes else None %}
+  {% if fix_res and (fix_res.accepted or fix_res.rejected) %}
+  <section class="card-section">
+    <details>
+      <summary>
+        Proved fixes ({{ fix_res.accepted|length }} accepted, {{ fix_res.rejected|length }} rejected)
+      </summary>
+      <div class="fix-list">
+        {% for c in fix_res.accepted %}
+        <div class="fix-item accepted">
+          <div class="fix-head">
+            <span class="verdict-badge proved">&#x2714; ACCEPTED</span>
+            <strong>{{ c.candidate_id or "Candidate" }}</strong>
+          </div>
+          <ul class="action-list">
+            {% for act in c.actions %}
+            <li><code>{{ act.kind }}</code>
+              {% if act.feature is defined %} feature=<code>{{ act.feature }}</code>{% endif %}
+              {% if act.segment is defined %} segment=<code>{{ act.segment }}</code>{% endif %}
+              {% if act.serve is defined %} serve=<code>{{ act.serve.enabled }}{% if act.serve.value is not none %}/{{ act.serve.value }}{% endif %}</code>{% endif %}
+              {% if act.priority is defined %} priority=<code>{{ act.priority }}</code>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+          <p class="badges">
+            {% if c.proof %}
+            <span class="badge">&#x2714; proved: {{ c.proof.invariants_checked|join(", ") }}</span>
+            {% endif %}
+            {% for kp in c.keeps %}
+            <span class="badge">&#x2714; {{ kp.id }} preserved</span>
+            {% endfor %}
+          </p>
+        </div>
+        {% endfor %}
+        {% for c in fix_res.rejected %}
+        <div class="fix-item rejected">
+          <div class="fix-head">
+            <span class="verdict-badge violated">&#x2716; REJECTED</span>
+            <strong>{{ c.candidate_id or "Candidate" }}</strong>
+          </div>
+          <ul class="action-list">
+            {% for act in c.actions %}
+            <li><code>{{ act.kind }}</code>
+              {% if act.segment is defined %} segment=<code>{{ act.segment }}</code>{% endif %}
+              {% if act.property is defined and act.property %} property=<code>{{ act.property }}</code>{% endif %}
+              {% if act.operator is defined %} {{ act.operator }}={{ act.value }}{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+          {% if c.rejected_by %}
+          <p class="badges">
+            <span class="badge rejected-badge">&#x2716; {% if c.rejected_by.keep %}{{ c.rejected_by.keep }} violated{% elif c.rejected_by.invariant_id %}{{ c.rejected_by.invariant_id }} failed{% endif %}: {{ c.rejected_by.reason }}</span>
+          </p>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </details>
+  </section>
+  {% endif %}
+</article>
