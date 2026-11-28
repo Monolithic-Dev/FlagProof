@@ -1,4 +1,4 @@
-.PHONY: install day0 demo gate-parity gate-scene1 gate-product gate-upgrades-a gate-upgrades-b bench bundle gate-freeze lint
+.PHONY: install day0 demo demo-interlock corpus gate-parity gate-scene1 gate-product gate-upgrades-a gate-upgrades-b bench bundle gate-freeze lint
 
 install:
 	uv sync --all-extras
@@ -10,6 +10,12 @@ day0:
 demo:
 	-uv run flagproof verify --document demo/environment-document.json --invariants flagproof.yaml --out out --no-llm --roster demo/roster.json
 	uv run python -c "import os, pathlib, webbrowser; p = pathlib.Path('out/report.html').resolve(); print('Report:', p); os.getenv('NO_BROWSER') == '1' or webbrowser.open(p.as_uri())"
+
+demo-interlock:
+	uv run python scripts/demo_interlock.py
+
+corpus:
+	uv run python scripts/corpus_check.py
 
 gate-parity:
 	uv run pytest tests/parity -q

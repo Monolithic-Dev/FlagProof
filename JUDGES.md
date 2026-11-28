@@ -20,6 +20,8 @@ uv run flagproof preflight --experiment demo/experiment-checkout-cta.yaml --docu
 uv run flagproof ramp --plan demo/ramp-beta-pro.yaml --document demo/environment-document.json
 uv run flagproof bundle --document demo/environment-document.json --out out/bundle
 uv run flagproof bundle verify out/bundle
+uv run flagproof verify --document demo/unsupported-operator.json --invariants flagproof.yaml --no-llm  # honest UNKNOWN (13/14)
+uv run python scripts/demo_interlock.py                     # X3: Interlock deny/ask/read without Claude Code
 ```
 
 Or open the pre-generated single-file HTML report directly in any browser: [`docs/sample-report.html`](docs/sample-report.html).
