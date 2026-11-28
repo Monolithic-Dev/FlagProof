@@ -40,6 +40,9 @@ flagproof = "flagproof.cli:app"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+flagproof = ["report/templates/*.j2", "agents/prompts/*.md"]
+
 [tool.pytest.ini_options]
 timeout = 60
 testpaths = ["tests"]
