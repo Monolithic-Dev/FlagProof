@@ -38,3 +38,19 @@ Updated: **2026-11-28** (`main`, version `0.2.0`)
 All 12 upgrades (`U1` Interlock, `U2` Exposure/Receipts, `U3` Experiment Pre-flight, `U4` Symbolic Ramp, `U5` Ask & Why-Not, `U6` Atlas, `U7` Collide, `U8` Structural Diff/Culprit/Bisect, `U9` Simplify, `U10` Proof Bundle + cvc5/SARIF/Badge, `U11` Agent Skill, `U12` Bench-lite + `JUDGES.md`) are implemented, tested, and merged to `main`.
 
 > **Note on live Claude Code / Flagsmith MCP:** `.claude/settings.json` (`PreToolUse` hook), `scripts/discover_flagsmith_mcp.py`, and `tests/e2e/test_interlock_hook.py` / `test_interlock_fail_closed.py` are verified offline; live official Flagsmith MCP server tool-name mapping and `bypassPermissions` behavior depend on the user's connected Claude Code + Flagsmith MCP environment.
+
+## 4. Post-freeze continuation
+
+The following deferred capabilities were subsequently implemented and merged:
+
+| Capability | Evidence |
+|---|---|
+| Closed-domain `CONTAINS` / `NOT_CONTAINS` | PR #17; `tests/unit/test_encode.py` |
+| Feature prerequisites for fix plans and proofs | PR #16; `tests/unit/test_encode.py` |
+| Closed-domain numeric SemVer comparisons | PR #18; `tests/unit/test_encode.py` |
+| Weighted roster population shares | PR #19; `tests/unit/test_report.py` |
+| No-Z3 finite fallback evaluator | PRs #20–#21; `tests/unit/test_fallback.py` |
+
+The pinned `vendor/engine-test-data` submodule must be initialized (`git submodule update --init --recursive`) before parity; with it initialized, parity reports `agree 102 | disagree 0 | skipped-unsupported 0`.
+
+The GitHub Actions workflow is currently blocked before runner allocation by an account billing/spending-limit error. This is an external GitHub account issue; local tests and lint remain green.
