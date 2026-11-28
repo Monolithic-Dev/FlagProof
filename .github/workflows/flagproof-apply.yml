@@ -1,0 +1,45 @@
+name: Flagproof Apply Fix Plan
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "fixes/**"
+
+concurrency:
+  group: flagsmith-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  apply-plans:
+    name: Apply Approved Fix Plans
+    runs-on: ubuntu-latest
+    environment: flagsmith-prod
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Flagproof
+        run: pip install .
+
+      - name: Re-prove, apply, and verify changed plans
+        env:
+          FLAGSMITH_SERVER_KEY: ${{ secrets.FLAGSMITH_SERVER_KEY }}
+          FLAGSMITH_ADMIN_KEY: ${{ secrets.FLAGSMITH_ADMIN_KEY }}
+          FLAGSMITH_API_URL: ${{ secrets.FLAGSMITH_API_URL || 'https://api.flagsmith.com' }}
+        run: |
+          CHANGED=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" -- 'fixes/*.yaml' | sort)
+          for plan in $CHANGED; do
+            if [ -f "$plan" ]; then
+              flagproof apply --plan "$plan"
+            fi
+          done

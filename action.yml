@@ -1,0 +1,128 @@
+name: Flagproof Check
+description: Verify Flagsmith invariants and prove fix plans on pull requests.
+
+inputs:
+  invariants:
+    description: Path to flagproof.yaml
+    required: false
+    default: flagproof.yaml
+  environment:
+    description: Flagsmith environment name
+    required: true
+  server-key:
+    description: Flagsmith server-side key (ser.*)
+    required: false
+    default: ""
+  api-url:
+    description: Flagsmith API base URL
+    required: false
+    default: https://api.flagsmith.com
+  document:
+    description: Optional local environment document JSON path
+    required: false
+    default: ""
+  fail-on-unknown:
+    description: Fail the check when exit code is 2 (UNKNOWN)
+    required: false
+    default: "true"
+  comment:
+    description: Post or update PR comment with verification summary
+    required: false
+    default: "true"
+  version:
+    description: Flagproof version or '.' for local repo install
+    required: false
+    default: "0.1.0"
+
+outputs:
+  verdict:
+    description: Final verdict (PROVED, VIOLATED, or UNKNOWN)
+    value: ${{ steps.run.outputs.verdict }}
+  findings-path:
+    description: Path to out/findings.json
+    value: out/findings.json
+  report-path:
+    description: Path to out/report.html
+    value: out/report.html
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+
+    - name: Install Flagproof
+      shell: bash
+      run: |
+        if [ "${{ inputs.version }}" = "." ]; then
+          pip install .
+        else
+          pip install "flagproof==${{ inputs.version }}"
+        fi
+
+    - name: Run agent-author guard on flagproof.yaml
+      if: github.event_name == 'pull_request'
+      shell: bash
+      run: |
+        python scripts/author_guard.py "origin/${{ github.base_ref }}" HEAD
+
+    - name: Verify invariants and prove changed plans
+      id: run
+      shell: bash
+      env:
+        FLAGSMITH_SERVER_KEY: ${{ inputs.server-key }}
+        FLAGSMITH_API_URL: ${{ inputs.api-url }}
+      run: |
+        set +e
+        DOC_FLAG=""
+        if [ -n "${{ inputs.document }}" ]; then
+          DOC_FLAG="--document ${{ inputs.document }}"
+        fi
+        flagproof verify --environment "${{ inputs.environment }}" --invariants "${{ inputs.invariants }}" --out out $DOC_FLAG
+        EXIT_CODE=$?
+
+        CHANGED_PLANS=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- 'fixes/*.yaml' || true)
+        for plan in $CHANGED_PLANS; do
+          if [ -f "$plan" ]; then
+            flagproof prove --plan "$plan" --environment "${{ inputs.environment }}" --invariants "${{ inputs.invariants }}" $DOC_FLAG
+            P_CODE=$?
+            if [ $P_CODE -ne 0 ] && [ $EXIT_CODE -eq 0 ]; then
+              EXIT_CODE=$P_CODE
+            fi
+          fi
+        done
+
+        if [ $EXIT_CODE -eq 0 ]; then
+          echo "verdict=PROVED" >> "$GITHUB_OUTPUT"
+        elif [ $EXIT_CODE -eq 1 ]; then
+          echo "verdict=VIOLATED" >> "$GITHUB_OUTPUT"
+        else
+          echo "verdict=UNKNOWN" >> "$GITHUB_OUTPUT"
+        fi
+
+        if [ $EXIT_CODE -eq 2 ] && [ "${{ inputs.fail-on-unknown }}" != "true" ]; then
+          exit 0
+        fi
+        exit $EXIT_CODE
+
+    - name: Render and post PR comment
+      if: always() && inputs.comment == 'true' && github.event_name == 'pull_request' && hashFiles('out/findings.json') != ''
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        python -c "import pathlib; from flagproof.checks.verify import FindingsDoc; from flagproof.report.pr_comment import render_pr_comment; doc = FindingsDoc.model_validate_json(pathlib.Path('out/findings.json').read_text(encoding='utf-8')); pathlib.Path('out/pr_comment.md').write_text(render_pr_comment(doc), encoding='utf-8')"
+        EXISTING_ID=$(gh api "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments" --jq '.[] | select(.body | contains("<!-- flagproof -->")) | .id' | head -n 1 || true)
+        if [ -n "$EXISTING_ID" ]; then
+          gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$EXISTING_ID" -F body=@out/pr_comment.md
+        else
+          gh api -X POST "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments" -F body=@out/pr_comment.md
+        fi
+
+    - name: Upload Flagproof report artifact
+      if: always() && hashFiles('out/report.html') != ''
+      uses: actions/upload-artifact@v4
+      with:
+        name: flagproof-report
+        path: out/report.html
