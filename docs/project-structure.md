@@ -57,9 +57,11 @@ flagproof/
 │  │  ├─ guard.py                  # sanitise structural summary, injection handling
 │  │  ├─ policy_writer.py
 │  │  ├─ fixer.py
+│  │  ├─ explainer.py              # witness explanation + deterministic template fallback
 │  │  └─ prompts/
 │  │     ├─ policy_writer.system.md
-│  │     └─ fixer.system.md
+│  │     ├─ fixer.system.md
+│  │     └─ explainer.system.md
 │  ├─ flagsmith/
 │  │  ├─ client.py                 # read client (environment document)
 │  │  ├─ writer.py                 # write client, imported ONLY by apply/
