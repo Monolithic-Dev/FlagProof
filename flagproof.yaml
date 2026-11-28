@@ -9,6 +9,13 @@ traits:
   is_internal:  {type: bool}
   seats:        {type: int}
 
+risk:
+  new_pricing:      {risky: "variant:B"}
+  bulk_discount:    {risky: enabled}
+  checkout_cta:     {risky: "variant:urgency"}
+  legacy_tax_rules: {risky: disabled}
+  recs_v2:          {risky: enabled}
+
 invariants:
   - id: I-001
     description: "Never serve new_pricing=B while legacy_tax_rules is off (tax mismatch)."

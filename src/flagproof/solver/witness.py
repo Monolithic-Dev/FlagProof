@@ -129,10 +129,18 @@ def build_witness(
     features: list[str],
     *,
     max_attempts: int = WITNESS_SEARCH_MAX_ATTEMPTS,
+    extra_thresholds: dict[int | str, set[float]] | None = None,
 ) -> Witness:
     """Build a deterministic concrete Witness user from a Z3 satisfying model."""
     traits = _extract_traits(enc, model)
     relevant_keys = _relevant_bucket_keys(enc, features)
+
+    merged_thresholds: dict[int | str, set[float]] = {
+        k: set(v) for k, v in enc.bucket_thresholds.items()
+    }
+    if extra_thresholds:
+        for k, vals in extra_thresholds.items():
+            merged_thresholds.setdefault(k, set()).update(vals)
 
     cells: dict[int | str, tuple[float, float]] = {}
     modes: dict[int | str, str] = {}
@@ -140,7 +148,7 @@ def build_witness(
         b_var = enc.domains.buckets[k]
         x_val = _eval_rat_float(_eval_in_model(model, b_var))
         mode = enc.bucket_modes.get(k, "split")
-        thresholds = enc.bucket_thresholds.get(k, set())
+        thresholds = merged_thresholds.get(k, set())
         cells[k] = _find_cell(x_val, thresholds, mode)
         modes[k] = mode
 
@@ -157,7 +165,7 @@ def build_witness(
         ok = True
         for k in relevant_keys:
             bval = percentage_bucket(k, ik)
-            thresholds = enc.bucket_thresholds.get(k, set())
+            thresholds = merged_thresholds.get(k, set())
             if not _cell_contains(bval, cells[k], modes[k], thresholds):
                 ok = False
                 break

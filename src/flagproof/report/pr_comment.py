@@ -5,6 +5,7 @@ from __future__ import annotations
 from flagproof.checks.fixprove import CandidateResult
 from flagproof.checks.verify import FindingsDoc
 from flagproof.constants import CandidateStatus, Verdict
+from flagproof.receipt import Receipt
 
 PR_COMMENT_MARKER = "<!-- flagproof -->"
 
@@ -12,6 +13,7 @@ PR_COMMENT_MARKER = "<!-- flagproof -->"
 def render_pr_comment(
     doc: FindingsDoc,
     plan_results: list[tuple[str, CandidateResult]] | None = None,
+    receipt: Receipt | None = None,
 ) -> str:
     """Render a concise Markdown PR comment starting with <!-- flagproof -->."""
     short_sha = doc.config_sha256.removeprefix("sha256:")[:12]
@@ -69,6 +71,18 @@ def render_pr_comment(
             else:
                 reason = cres.rejected_by.reason if cres.rejected_by else "rejected"
                 lines.append(f"Plan {plan_id} · ✖ REJECTED ({reason}).")
+
+    if receipt is not None:
+        exp_cls = receipt.exposure.exposure_class.value
+        lines.extend(
+            [
+                "",
+                (
+                    f"**Receipt `{receipt.receipt_id[:18]}…`** · tier **{receipt.tier.value}** "
+                    f"(`{exp_cls}`) · base `{receipt.base_config_sha256[:18]}…`"
+                ),
+            ]
+        )
 
     lines.extend(["", "Full report attached as the `flagproof-report` artifact."])
     return "\n".join(lines)
