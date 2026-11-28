@@ -19,12 +19,16 @@ from flagproof.config.model import (
     SegmentOverride,
 )
 from flagproof.constants import Verdict
-from flagproof.engine.replay import confirm_violation, replay_user
+from flagproof.engine.replay import confirm_violation, explain_decided_by, replay_user
 from flagproof.invariants.compile import eval_invariant_violation_concrete, invariant_features
 from flagproof.invariants.schema import AllExpr, FeatureAtom, Invariant
 from flagproof.solver.domains import Domains, TraitSpec
 from flagproof.solver.encode import encode_config, evaluate_concrete
-from flagproof.solver.queries import check_invariant
+from flagproof.solver.queries import (
+    check_invariant,
+    shadowed_overrides,
+    unreachable_variants,
+)
 from flagproof.solver.witness import build_witness
 
 FIXED_SPECS: dict[str, TraitSpec] = {
@@ -297,3 +301,24 @@ def test_p3_proved_has_no_counterexample(
     traits, ident = user
     served = replay_user(config, traits, ident)
     assert eval_invariant_violation_concrete(inv, traits, served, enc.domains.trait_specs) is False
+
+
+@pytest.mark.timeout(300)
+@given(config=st_config(), user=st_user())
+def test_p6_lint_soundness(config: ConfigModel, user: tuple[dict[str, Any], str]) -> None:
+    """P6: Reported shadowed overrides never decide any user; unreachable variants never served."""
+    domains = Domains.from_config(config, declared=FIXED_SPECS)
+    enc = encode_config(config, domains=domains, all_segments=True)
+    traits, ident = user
+    decided = explain_decided_by(config, traits, ident)
+    served = replay_user(config, traits, ident)
+
+    for fname in sorted(config.features):
+        shadowed, _ = shadowed_overrides(enc, fname)
+        shadowed_segs = {s.segment for s in shadowed}
+        if fname in decided and decided[fname].segment is not None:
+            assert decided[fname].segment not in shadowed_segs
+
+        unreach, _ = unreachable_variants(enc, fname)
+        if fname in served and served[fname].enabled and served[fname].value is not None:
+            assert str(served[fname].value) not in unreach
