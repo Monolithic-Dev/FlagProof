@@ -7,11 +7,11 @@ A fresh look for what is still missing after `00`–`11`. These are mostly **cre
 | ID | Improvement | Why it helps | Cost | Before freeze? | Status |
 |---|---|---|---|---|---|
 | X1 | **Differential test: solver vs brute force** on random configs | Strongest "is the proof real?" evidence | 2 h | yes (test only) | **Prototype run: 0 mismatches in 1,350 checks** |
-| X2 | **Run on Flagsmith's own test environments** (`make corpus`) | Robustness and Use of Flagsmith; answers "is the demo rigged?" | 2 h | yes | Not run (needs your loader) |
-| X3 | **Interlock demo without Claude Code** (`make demo-interlock`) | Judges can see the safety moment without setup | 45 min | yes | Design only |
-| X4 | **Show UNKNOWN on purpose** (unsupported-operator example) | Honesty is a trust signal | 30 min | yes | Design only |
-| X5 | **Three small example environments** (different bug classes) | Generality beyond one demo | 2 h | yes | Design only |
-| X6 | **CI dogfooding badge** | "It is real and green" at a glance | 45 min | yes | Design only |
+| X2 | **Run on Flagsmith's own test environments** (`make corpus`) | Robustness and Use of Flagsmith; answers "is the demo rigged?" | 2 h | yes | Implemented; corpus gate completed after initializing the pinned submodule |
+| X3 | **Interlock demo without Claude Code** (`make demo-interlock`) | Judges can see the safety moment without setup | 45 min | yes | Implemented; `scripts/demo_interlock.py` and `make demo-interlock` |
+| X4 | **Show UNKNOWN on purpose** (unsupported-operator example) | Honesty is a trust signal | 30 min | yes | Implemented; `demo/unsupported-operator.json` and downgrade tests |
+| X5 | **Three small example environments** (different bug classes) | Generality beyond one demo | 2 h | yes | Implemented; `examples/01`–`03` and `tests/e2e/test_examples.py` |
+| X6 | **CI dogfooding badge** | "It is real and green" at a glance | 45 min | yes | Workflow exists; badge remains blocked by GitHub account billing before jobs start |
 | X7 | **Sampling vs proof** beat, measured | Memorable video line | 1 h | optional | Measure only; no number exists yet |
 | X8 | **Repo hygiene** (licence, topics, release, security note) | Impact and professionalism | 1 h | **after freeze OK** | Checklist |
 | X9 | **Team operations**: sleep, owners, release captain, backups | Fatigue and single points of failure are real risks | 30 min planning | after freeze OK | Plan |
