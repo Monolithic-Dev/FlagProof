@@ -1,0 +1,10 @@
+flagproof verify  env=demo  config=sha256:bef1…  rules 14/14 supported
+
+  I-001  critical  [X] VIOLATED confirmed by the Flagsmith engine
+         Never serve new_pricing=B while legacy_tax_rules is off (tax mismatch).
+         witness: app_build=420 plan=pro region=EU signup_year=2021  id=fp-witness-000004
+  I-002  high      [OK] PROVED for every possible user (14 of 14 rules covered)
+  I-003  medium    [OK] PROVED for every possible user (14 of 14 rules covered)
+
+1 violated, 2 proved, 0 unknown.  Report: out/report.html
+Try: flagproof fix --finding F-0001  ·  flagproof lint
