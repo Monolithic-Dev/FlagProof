@@ -1,0 +1,7 @@
+experiment: checkout-cta-q4
+feature: checkout_cta
+arms:
+  default: 50
+  upgrade: 50
+audience:
+  not_segment: free_tier

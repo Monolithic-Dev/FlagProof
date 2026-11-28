@@ -1,0 +1,40 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__flagsmith__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "flagproof",
+            "args": [
+              "interlock",
+              "--environment",
+              "demo"
+            ],
+            "timeout": 20,
+            "onFailure": "block",
+            "statusMessage": "Flagproof is proving this change…"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "flagproof",
+            "args": [
+              "interlock",
+              "--environment",
+              "demo"
+            ],
+            "timeout": 20,
+            "onFailure": "block",
+            "statusMessage": "Flagproof is checking direct API writes…"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -385,3 +385,67 @@ def flagproof_propose_invariant(text: str) -> dict[str, Any]:
         }
     except Exception as exc:  # noqa: BLE001
         return _error_payload(exc)
+
+
+def flagproof_preflight_experiment(experiment: dict[str, Any]) -> dict[str, Any]:
+    """Run E1..E4 experiment pre-flight checks before creating an experiment."""
+    try:
+        from flagproof.checks.preflight import ExperimentSpec, preflight_experiment
+
+        cfg, sha, inv_file = _load_ctx()
+        try:
+            spec = ExperimentSpec.model_validate(experiment)
+        except ValidationError as exc:
+            err0 = exc.errors()[0]
+            loc = ".".join(str(x) for x in err0.get("loc") or ())
+            return {
+                "error": {"code": "invalid_experiment", "message": str(err0["msg"]), "path": loc}
+            }
+
+        res = preflight_experiment(cfg, inv_file, spec, timeout_ms=SOLVER_TIMEOUT_MS)
+        out, truncated = _truncate_value(res.model_dump(mode="json", by_alias=True))
+        if truncated:
+            out["truncated"] = True
+        append_audit(
+            actor="mcp",
+            command="flagproof_preflight_experiment",
+            environment=cfg.environment,
+            config_sha256=sha,
+            result=res.verdict.value,
+            finding_ids=[],
+            exit_code=0 if res.verdict.value == "CLEAN" else 1,
+            write=False,
+        )
+        return out
+    except Exception as exc:  # noqa: BLE001
+        return _error_payload(exc)
+
+
+def flagproof_ramp_check(
+    segment: str,
+    from_pct: float = 0.0,
+    to_pct: float = 100.0,
+) -> dict[str, Any]:
+    """Prove all PERCENTAGE_SPLIT values for segment across [from_pct, to_pct] in one query."""
+    try:
+        from flagproof.checks.ramp import RampPlan, check_ramp
+
+        cfg, sha, inv_file = _load_ctx()
+        plan = RampPlan(segment=segment, from_pct=from_pct, to_pct=to_pct)
+        res = check_ramp(cfg, inv_file, plan, timeout_ms=SOLVER_TIMEOUT_MS)
+        out, truncated = _truncate_value(res.model_dump(mode="json", by_alias=True))
+        if truncated:
+            out["truncated"] = True
+        append_audit(
+            actor="mcp",
+            command="flagproof_ramp_check",
+            environment=cfg.environment,
+            config_sha256=sha,
+            result=res.verdict.value,
+            finding_ids=[res.violated_invariant] if res.violated_invariant else [],
+            exit_code=0 if res.verdict == Verdict.PROVED else 1,
+            write=False,
+        )
+        return out
+    except Exception as exc:  # noqa: BLE001
+        return _error_payload(exc)
