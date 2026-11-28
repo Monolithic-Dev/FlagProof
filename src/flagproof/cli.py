@@ -1037,14 +1037,149 @@ def propose_invariant_cmd(
 
 
 @app.command("watch")
-def watch_stub() -> None:
-    """Implemented in phase 8."""
-    typer.echo("implemented in phase 8", err=True)
-    raise typer.Exit(EXIT_USAGE_ERROR)
+def watch_cmd(
+    ctx: typer.Context,
+    interval: Annotated[
+        int,
+        typer.Option("--interval", help="Polling interval in seconds (minimum 5)."),
+    ] = 30,
+    webhook_port: Annotated[
+        int | None,
+        typer.Option("--webhook-port", help="Optional port for POST /webhook/flagsmith."),
+    ] = None,
+    open_draft_pr: Annotated[
+        bool,
+        typer.Option("--open-draft-pr", help="Open a draft GitHub PR on confirmed violation."),
+    ] = False,
+    repo: Annotated[
+        str | None,
+        typer.Option("--repo", help="GitHub org/repo slug for draft PRs."),
+    ] = None,
+    document_source: Annotated[
+        Path | None,
+        typer.Option("--document-source", help="Directory feed of JSON snapshots for demo/tests."),
+    ] = None,
+    document: Annotated[
+        Path | None,
+        typer.Option("--document", help="Local environment document JSON path."),
+    ] = None,
+    invariants: Annotated[
+        Path | None,
+        typer.Option("--invariants", help="Path to flagproof.yaml."),
+    ] = None,
+    timeout_ms: Annotated[
+        int | None,
+        typer.Option("--timeout-ms", help="Per-query solver timeout in milliseconds."),
+    ] = None,
+    environment: Annotated[
+        str | None,
+        typer.Option("--environment", help="Flagsmith environment name override."),
+    ] = None,
+) -> None:
+    """Continuously monitor a Flagsmith environment for invariant regressions."""
+    from flagproof.watch.watcher import make_directory_loader, run_watch
+
+    opts, _, _ = _resolve_opts(
+        ctx,
+        document=document,
+        invariants=invariants,
+        timeout_ms=timeout_ms,
+        environment=environment,
+    )
+    try:
+        if interval < 5:
+            raise UsageError(f"--interval must be at least 5 seconds, got {interval}")
+
+        if document_source is not None:
+            loader = make_directory_loader(document_source)
+        elif opts.document is not None:
+            doc_path = opts.document
+            loader = lambda: load_config(document=doc_path, environment=opts.environment)  # noqa: E731
+        else:
+            api_url = os.getenv("FLAGSMITH_API_URL", "https://api.flagsmith.com")
+            server_key = os.getenv("FLAGSMITH_SERVER_KEY")
+            loader = lambda: load_config(  # noqa: E731
+                environment=opts.environment,
+                api_url=api_url,
+                server_key=server_key,
+            )
+
+        run_watch(
+            interval=interval,
+            webhook_port=webhook_port,
+            open_draft=open_draft_pr,
+            repo=repo or os.getenv("GITHUB_REPOSITORY"),
+            document_loader=loader,
+            invariants_path=opts.invariants,
+        )
+        raise typer.Exit(EXIT_OK)
+    except FlagproofError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from exc
 
 
 @app.command("apply")
-def apply_stub() -> None:
-    """Implemented in phase 8."""
-    typer.echo("implemented in phase 8", err=True)
-    raise typer.Exit(EXIT_USAGE_ERROR)
+def apply_cmd(
+    ctx: typer.Context,
+    plan: Annotated[
+        Path,
+        typer.Option("--plan", help="Path to an approved plan YAML under fixes/."),
+    ],
+    i_know_this_is_not_ci: Annotated[
+        bool,
+        typer.Option(
+            "--i-know-this-is-not-ci",
+            help="Allow local apply override when FLAGPROOF_DEMO=1.",
+        ),
+    ] = False,
+    invariants: Annotated[
+        Path | None,
+        typer.Option("--invariants", help="Path to flagproof.yaml."),
+    ] = None,
+    timeout_ms: Annotated[
+        int | None,
+        typer.Option("--timeout-ms", help="Per-query solver timeout in milliseconds."),
+    ] = None,
+) -> None:
+    """Re-prove a fix plan, apply via Flagsmith Management API, verify, or rollback."""
+    from flagproof.apply.applier import apply_plan
+
+    opts, output_fmt, _ = _resolve_opts(
+        ctx,
+        invariants=invariants,
+        timeout_ms=timeout_ms,
+    )
+    try:
+        if i_know_this_is_not_ci:
+            typer.echo("WARNING: running apply outside CI (--i-know-this-is-not-ci).", err=True)
+        res = apply_plan(
+            plan,
+            invariants_path=opts.invariants,
+            api_url=os.getenv("FLAGSMITH_API_URL", "https://api.flagsmith.com"),
+            server_key=os.getenv("FLAGSMITH_SERVER_KEY"),
+            admin_key=os.getenv("FLAGSMITH_ADMIN_KEY"),
+            local_override=i_know_this_is_not_ci,
+            timeout_ms=opts.timeout_ms,
+        )
+        if output_fmt == "json":
+            typer.echo(
+                json.dumps(
+                    {
+                        "plan_id": res.plan_id,
+                        "environment": res.environment,
+                        "before_sha256": res.before_sha256,
+                        "after_sha256": res.after_sha256,
+                        "invariants_proved": res.invariants_proved,
+                        "invariants_total": res.invariants_total,
+                    },
+                    indent=2,
+                )
+            )
+        else:
+            typer.echo(
+                f"verified: {res.invariants_proved}/{res.invariants_total} invariants PROVED"
+            )
+        raise typer.Exit(EXIT_OK)
+    except FlagproofError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from exc
