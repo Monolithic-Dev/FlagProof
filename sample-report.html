@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flagproof Verification Report &mdash; demo</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --border: #cbd5e1;
+      --fg: #0f172a;
+      --muted: #475569;
+      --red: #991b1b;
+      --red-bg: #fef2f2;
+      --green: #166534;
+      --green-bg: #f0fdf4;
+      --amber: #92400e;
+      --amber-bg: #fffbeb;
+      --code-bg: #e2e8f0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --surface: #1e293b;
+        --border: #334155;
+        --fg: #f8fafc;
+        --muted: #cbd5e1;
+        --red: #fca5a5;
+        --red-bg: #450a0a;
+        --green: #86efac;
+        --green-bg: #052e16;
+        --amber: #fcd34d;
+        --amber-bg: #451a03;
+        --code-bg: #334155;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0 auto;
+      padding: 1.5rem 1rem 3rem;
+      max-width: 760px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: var(--code-bg);
+      padding: 0.1em 0.35em;
+      border-radius: 4px;
+      font-size: 0.9em;
+    }
+    .page-header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1rem;
+      margin-bottom: 1rem;
+    }
+    .page-header h1 { margin: 0 0 0.35rem; font-size: 1.4rem; }
+    .meta-strip, .summary-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+    .summary-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      margin-bottom: 1.5rem;
+      color: var(--fg);
+      font-weight: 600;
+    }
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      margin-bottom: 1.25rem;
+      overflow: hidden;
+    }
+    .violated-card { border-left: 5px solid var(--red); }
+    .card-header { padding: 0.9rem 1rem; border-bottom: 1px solid var(--border); }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-weight: 700; }
+    .verdict-badge { padding: 0.15rem 0.5rem; border-radius: 4px; font-size: 0.85rem; }
+    .verdict-badge.violated { background: var(--red-bg); color: var(--red); }
+    .verdict-badge.proved { background: var(--green-bg); color: var(--green); }
+    .verdict-badge.unknown { background: var(--amber-bg); color: var(--amber); }
+    .inv-desc { margin: 0.4rem 0 0; }
+    .card-section { padding: 0.85rem 1rem; border-bottom: 1px solid var(--border); }
+    .card-section:last-child { border-bottom: none; }
+    .card-section h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+    .section-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .oracle-badge { color: var(--green); font-weight: 600; font-size: 0.9rem; }
+    .kv-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    .kv-table th, .kv-table td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--border); }
+    .kv-table thead th { color: var(--muted); font-weight: 600; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .ai-box { background: var(--bg); }
+    .fix-list { margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.75rem; }
+    .fix-item { padding: 0.65rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
+    .fix-item.rejected { opacity: 0.78; }
+    .action-list { margin: 0.4rem 0; padding-left: 1.25rem; }
+    .badge { display: inline-block; padding: 0.15rem 0.45rem; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); font-size: 0.85rem; margin-right: 0.35rem; }
+    .proof-list, .lint-list { list-style: none; padding: 0; margin: 0 0 1.5rem; }
+    .proof-list li, .lint-list li {
+      padding: 0.6rem 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      margin-bottom: 0.5rem;
+    }
+    .page-footer {
+      margin-top: 2rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    @media print {
+      .card { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="page-header">
+    <h1>Flagproof Verification Report</h1>
+    <div class="meta-strip">
+      <span>Environment: <strong>demo</strong></span>
+      <span>Config: <code>sha256:bef190d9b443</code></span>
+      <span>Generated: 2026-11-28T05:40:00Z</span>
+      <span>flagproof 0.1.0 &middot; engine 11.1.2 &middot; z3 5.4.1</span>
+    </div>
+  </header>
+
+  <main>
+    <section aria-label="Verification summary" class="summary-strip">
+      <span>&#x2716; 1 violated</span>
+      <span>&#x2714; 2 proved</span>
+      <span>? 0 unknown</span>
+      <span>&middot; Coverage: 14 / 14 rules</span>
+    </section>
+
+    
+    <section aria-label="Violated invariants">
+      <h2>Violated Invariants</h2>
+      
+      <article class="card violated-card" aria-labelledby="card-F-0001">
+  <header class="card-header">
+    <div class="badge-row">
+      <span class="verdict-badge violated">&#x2716; VIOLATED</span>
+      <span class="sep" aria-hidden="true">&middot;</span>
+      <span class="severity">critical</span>
+      <span class="sep" aria-hidden="true">&middot;</span>
+      <span class="inv-id" id="card-F-0001">I-001</span>
+    </div>
+    
+    <p class="inv-desc">Never serve new_pricing=B while legacy_tax_rules is off (tax mismatch).</p>
+    
+  </header>
+
+  
+  
+  <section class="card-section">
+    <h3>A user like this exists</h3>
+    <table class="kv-table">
+      <thead>
+        <tr>
+          <th scope="col">Attribute</th>
+          <th scope="col">Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+        <tr>
+          <th scope="row">app_build</th>
+          <td><code>420</code></td>
+        </tr>
+        
+        <tr>
+          <th scope="row">plan</th>
+          <td><code>pro</code></td>
+        </tr>
+        
+        <tr>
+          <th scope="row">region</th>
+          <td><code>EU</code></td>
+        </tr>
+        
+        <tr>
+          <th scope="row">signup_year</th>
+          <td><code>2021</code></td>
+        </tr>
+        
+        <tr>
+          <th scope="row">identifier</th>
+          <td>
+            <code>fp-witness-000004</code>
+            
+            <span class="muted">
+              (bucket 14.2 / 100, beta_pro: split &lt;= 30)
+            </span>
+            
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card-section">
+    <div class="section-head">
+      <h3>What the real Flagsmith engine serves this user</h3>
+      <span class="oracle-badge">&#x2714; confirmed by the Flagsmith engine</span>
+    </div>
+    <table class="kv-table">
+      <thead>
+        <tr>
+          <th scope="col">Feature</th>
+          <th scope="col">State</th>
+          <th scope="col">Decided by</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+        <tr>
+          <th scope="row"><code>legacy_tax_rules</code></th>
+          <td>
+            disabled
+            
+          </td>
+          <td class="muted">
+            
+            
+            &#x2190; segment_override:eu_legacy_retired (priority 0)
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <th scope="row"><code>new_pricing</code></th>
+          <td>
+            enabled
+             <code>B</code>
+          </td>
+          <td class="muted">
+            
+            
+            &#x2190; segment_override:beta_pro (priority 0)
+            
+          </td>
+        </tr>
+        
+      </tbody>
+    </table>
+  </section>
+
+  
+  <section class="card-section">
+    <h3>Why a sample check misses it</h3>
+    <p>Matches <strong>0 of 2,000</strong> roster users.</p>
+  </section>
+  
+  
+
+  
+
+  
+  
+  <section class="card-section">
+    <details>
+      <summary>
+        Proved fixes (1 accepted, 1 rejected)
+      </summary>
+      <div class="fix-list">
+        
+        <div class="fix-item accepted">
+          <div class="fix-head">
+            <span class="verdict-badge proved">&#x2714; ACCEPTED</span>
+            <strong>C1</strong>
+          </div>
+          <ul class="action-list">
+            
+            <li><code>set_segment_override</code>
+               feature=<code>new_pricing</code>
+               segment=<code>eu_legacy_retired</code>
+               serve=<code>True/control</code>
+               priority=<code>top</code>
+            </li>
+            
+          </ul>
+          <p class="badges">
+            
+            <span class="badge">&#x2714; proved: I-001, I-002, I-003</span>
+            
+            
+            <span class="badge">&#x2714; K-001 preserved</span>
+            
+            <span class="badge">&#x2714; K-002 preserved</span>
+            
+          </p>
+        </div>
+        
+        
+        <div class="fix-item rejected">
+          <div class="fix-head">
+            <span class="verdict-badge violated">&#x2716; REJECTED</span>
+            <strong>C2</strong>
+          </div>
+          <ul class="action-list">
+            
+            <li><code>add_segment_condition</code>
+               segment=<code>beta_pro</code>
+               property=<code>region</code>
+               NOT_EQUAL=EU
+            </li>
+            
+          </ul>
+          
+          <p class="badges">
+            <span class="badge rejected-badge">&#x2716; K-002 violated: breaks K-002: EU pro users who signed up in 2022 or later and get B today must still get B.</span>
+          </p>
+          
+        </div>
+        
+      </div>
+    </details>
+  </section>
+  
+</article>
+      
+    </section>
+    
+
+    
+
+    
+    <section aria-label="Proved invariants">
+      <h2>Proved Invariants</h2>
+      <ul class="proof-list">
+        
+        <li>
+          <span class="verdict-badge proved">&#x2714; PROVED</span>
+          <strong>I-002</strong> (high):
+          Proved for every possible user under the supported operators:
+          14 of 14 rules covered,
+          0 unsupported.
+        </li>
+        
+        <li>
+          <span class="verdict-badge proved">&#x2714; PROVED</span>
+          <strong>I-003</strong> (medium):
+          Proved for every possible user under the supported operators:
+          14 of 14 rules covered,
+          0 unsupported.
+        </li>
+        
+      </ul>
+    </section>
+    
+
+    
+  </main>
+
+  <footer class="page-footer">
+    <h2>Not covered</h2>
+    
+    <ul>
+      
+      <li>I-003 is vacuously proved (constant/contradictory expression)</li>
+      
+    </ul>
+    
+    
+    <ul>
+      
+      <li>Identity overrides are not covered by default.</li>
+      
+      <li>Experiments&#39; system segments are not modelled unless present in the document.</li>
+      
+      <li>Flagsmith transforms outside the env document (Edge Proxy, SDKs) are out of scope.</li>
+      
+      <li>Time-based behaviour is out of scope.</li>
+      
+    </ul>
+    <p>Generated offline. No data left this machine except as described in the README.</p>
+  </footer>
+</body>
+</html>
