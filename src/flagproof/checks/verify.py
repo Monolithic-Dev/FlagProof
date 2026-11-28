@@ -210,11 +210,16 @@ def verify(
             )
             continue
 
-        # Compute solver served state for mismatch diagnostics
+        # Compute solver served state for mismatch diagnostics (skip if symbolic unsupported bools)
         bucket_vals = {
             int(k) if k.isdigit() else k: note.value for k, note in witness.buckets.items()
         }
-        solver_served = evaluate_concrete(enc, witness.traits, bucket_vals)
+        try:
+            solver_served: dict[str, ServeState] | None = evaluate_concrete(
+                enc, witness.traits, bucket_vals
+            )
+        except KeyError:
+            solver_served = None
         confirm = confirm_violation(
             config,
             inv,

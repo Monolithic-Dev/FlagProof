@@ -1,0 +1,11 @@
+version: 1
+environment: ex-03
+traits: {}
+invariants:
+  - id: I-001
+    description: "Users must never enter both exp_a and exp_b simultaneously."
+    severity: high
+    never:
+      all:
+        - {feature: exp_a, enabled: true}
+        - {feature: exp_b, enabled: true}
