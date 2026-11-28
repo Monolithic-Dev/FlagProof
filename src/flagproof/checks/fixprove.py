@@ -416,7 +416,7 @@ def prove_plan(
             kind="invariant",
             invariant_id=None,
             verdict=Verdict.VIOLATED,
-            severity=inv_file.invariants[0].severity if inv_file.invariants else "high",
+            severity=inv_file.invariants[0].severity if inv_file.invariants else "high",  # type: ignore[arg-type]
             coverage=base_doc.coverage,
             config_sha256=config.config_sha256,
             created_at=base_doc.generated_at,

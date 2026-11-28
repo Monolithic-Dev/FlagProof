@@ -43,7 +43,7 @@ _SEMVER_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 
 def _parse_semver(raw: str) -> tuple[int, int, int] | None:
     match = _SEMVER_RE.fullmatch(raw.removesuffix(":semver"))
-    return tuple(int(part) for part in match.groups()) if match else None
+    return (int(match.group(1)), int(match.group(2)), int(match.group(3))) if match else None
 
 
 def _val_key(v: str | int | bool | None) -> tuple[str, str | int | bool | None]:

@@ -63,8 +63,8 @@ def _serve_to_feature_value(feat: Feature, serve: ServeState) -> FeatureValue:
             value=feat.default.value,
             allocations=allocs,
         )
-    allocs = {k: 0.0 for k in variant_vals} if variant_vals else None
-    return FeatureValue(enabled=serve.enabled, value=serve.value, allocations=allocs)
+    allocs_opt = {k: 0.0 for k in variant_vals} if variant_vals else None
+    return FeatureValue(enabled=serve.enabled, value=serve.value, allocations=allocs_opt)
 
 
 def _place_override(

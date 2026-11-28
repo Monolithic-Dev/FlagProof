@@ -66,10 +66,10 @@ def _boundary_values(
             values[prop].update({number - 1, number, number + 1})
         elif specs[prop].type == "float":
             try:
-                number = float(raw)
+                fnumber = float(raw)
             except ValueError:
                 continue
-            values[prop].update({number - 1.0, number, number + 1.0})
+            values[prop].update({fnumber - 1.0, fnumber, fnumber + 1.0})
     result: dict[str, list[Any]] = {}
     for name, spec in sorted(specs.items()):
         if spec.type == "bool":

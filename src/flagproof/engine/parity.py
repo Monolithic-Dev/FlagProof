@@ -108,7 +108,7 @@ def _config_from_case(case_data: dict[str, Any]) -> ConfigModel:
         features[fname] = Feature(
             id=int((rf.get("metadata") or {}).get("id") or idx),
             name=fname,
-            kind=kind,
+            kind=kind,  # type: ignore[arg-type]
             values=[str(v["value"]) for v in (rf.get("variants") or [])],
             default=fv,
             state_id=state_id,

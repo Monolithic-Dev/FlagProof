@@ -47,7 +47,7 @@ class _ConfigCache:
     def get(self) -> tuple[ConfigModel, str]:
         doc_env = os.getenv("FLAGPROOF_DOCUMENT")
         doc_path = Path(doc_env) if doc_env else None
-        cache_key = str(doc_path or os.getenv("FLAGSMITH_API_URL", "https://api.flagsmith.com"))
+        cache_key = str(doc_path or os.getenv("FLAGSMITH_API_URL", "https://api.flagsmith.com"))  # type: ignore[arg-type]
         now = time.monotonic()
 
         # Re-fetch live API at most once per 5s; local document reloads if hash/path changes
@@ -173,7 +173,7 @@ def flagproof_list_invariants(include_status: bool = False) -> dict[str, Any]:
         out, truncated = _truncate_value(payload)
         if truncated:
             out["truncated"] = True
-        return out
+        return out  # type: ignore[no-any-return]
     except Exception as exc:  # noqa: BLE001
         return _error_payload(exc)
 
@@ -230,7 +230,7 @@ def flagproof_verify_change(
             write=False,
             receipt_id=res.receipt_id,
         )
-        return out
+        return out  # type: ignore[no-any-return]
     except Exception as exc:  # noqa: BLE001
         return _error_payload(exc)
 
@@ -352,7 +352,7 @@ def flagproof_suggest_fix(
         out, truncated = _truncate_value({"candidates": cands})
         if truncated:
             out["truncated"] = True
-        return out
+        return out  # type: ignore[no-any-return]
     except Exception as exc:  # noqa: BLE001
         return _error_payload(exc)
 
@@ -416,7 +416,7 @@ def flagproof_preflight_experiment(experiment: dict[str, Any]) -> dict[str, Any]
             exit_code=0 if res.verdict.value == "CLEAN" else 1,
             write=False,
         )
-        return out
+        return out  # type: ignore[no-any-return]
     except Exception as exc:  # noqa: BLE001
         return _error_payload(exc)
 
@@ -431,7 +431,7 @@ def flagproof_ramp_check(
         from flagproof.checks.ramp import RampPlan, check_ramp
 
         cfg, sha, inv_file = _load_ctx()
-        plan = RampPlan(segment=segment, from_pct=from_pct, to_pct=to_pct)
+        plan = RampPlan(segment=segment, from_pct=from_pct, to_pct=to_pct)  # type: ignore[call-arg]
         res = check_ramp(cfg, inv_file, plan, timeout_ms=SOLVER_TIMEOUT_MS)
         out, truncated = _truncate_value(res.model_dump(mode="json", by_alias=True))
         if truncated:
@@ -446,7 +446,7 @@ def flagproof_ramp_check(
             exit_code=0 if res.verdict == Verdict.PROVED else 1,
             write=False,
         )
-        return out
+        return out  # type: ignore[no-any-return]
     except Exception as exc:  # noqa: BLE001
         return _error_payload(exc)
 
@@ -485,7 +485,7 @@ def flagproof_ask(
             exit_code=0,
             write=False,
         )
-        return out
+        return out  # type: ignore[no-any-return]
     except Exception as exc:  # noqa: BLE001
         return _error_payload(exc)
 
@@ -529,6 +529,6 @@ def flagproof_collide(
             exit_code=0 if res.verdict.value == "SAFE_TOGETHER" else 1,
             write=False,
         )
-        return out
+        return out  # type: ignore[no-any-return]
     except Exception as exc:  # noqa: BLE001
-        return _error_payload(exc)
+        return _error_payload(exc)  

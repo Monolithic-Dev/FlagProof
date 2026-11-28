@@ -87,7 +87,7 @@ def execute_query(
                 coverage=cov,
             )
         # SAT -> witness confirmed via Flagsmith engine
-        w = build_witness(enc, qr.model, [query.feature])  # type: ignore[arg-type]
+        w = build_witness(enc, qr.model, [query.feature])
         ident = w.identifier or "fp-ask-000001"
         served = replay_user(config, w.traits, ident)
         st = served.get(query.feature)

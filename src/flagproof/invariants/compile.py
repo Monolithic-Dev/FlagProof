@@ -365,7 +365,7 @@ def equivalent(
     s.set("timeout", timeout_ms)
     s.add(enc.domains.bucket_constraints())
     s.add(za != zb)
-    return s.check() == z3.unsat
+    return bool(s.check() == z3.unsat)
 
 
 def config_trait_specs(config: ConfigModel) -> dict[str, TraitSpec]:

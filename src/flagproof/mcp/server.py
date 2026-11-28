@@ -39,5 +39,7 @@ def build_mcp_server(*, port: int = 8765) -> MCPServer:
 def run_mcp_server(*, http: bool = False, port: int = 8765) -> None:
     """Run the Flagproof MCP server over stdio (default) or streamable HTTP."""
     server = build_mcp_server(port=port)
-    transport = "streamable-http" if http else "stdio"
-    server.run(transport=transport)
+    if http:
+        server.run(transport="streamable-http")
+    else:
+        server.run(transport="stdio")
