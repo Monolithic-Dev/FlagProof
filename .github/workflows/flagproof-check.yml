@@ -1,0 +1,47 @@
+name: Flagproof Check
+
+on:
+  pull_request:
+    paths:
+      - "flagproof.yaml"
+      - "fixes/**"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  check-demo-offline:
+    name: Flagproof Demo Verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./
+        with:
+          environment: demo
+          invariants: flagproof.yaml
+          document: demo/environment-document.json
+          version: "."
+          comment: "true"
+
+  check-live:
+    name: Flagproof Live Environment Check
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./
+        if: env.HAS_KEY == 'true'
+        env:
+          HAS_KEY: ${{ secrets.FLAGSMITH_SERVER_KEY != '' }}
+        with:
+          environment: demo
+          invariants: flagproof.yaml
+          server-key: ${{ secrets.FLAGSMITH_SERVER_KEY }}
+          api-url: ${{ secrets.FLAGSMITH_API_URL || 'https://api.flagsmith.com' }}
+          version: "."
+          comment: "false"
