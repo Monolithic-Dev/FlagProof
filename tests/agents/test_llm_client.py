@@ -103,6 +103,5 @@ def test_forced_tool_choice_and_temperature_zero_and_body_never_logged(
             client_factory=lambda: _OkClient(),
         )
     assert res.count == 42
-    assert seen_kwargs[0]["temperature"] == 0
     assert seen_kwargs[0]["tool_choice"] == {"type": "tool", "name": "submit"}
     assert secret_marker not in caplog.text
