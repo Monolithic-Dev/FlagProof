@@ -1,0 +1,35 @@
+"""MCP server registration and transport runner for Flagproof."""
+
+from __future__ import annotations
+
+from mcp.server.mcpserver import MCPServer
+
+from flagproof.mcp.tools import (
+    flagproof_explain_user,
+    flagproof_list_invariants,
+    flagproof_propose_invariant,
+    flagproof_suggest_fix,
+    flagproof_verify_change,
+)
+from flagproof.report.strings import MCP_INSTRUCTIONS
+
+
+def build_mcp_server(*, port: int = 8765) -> MCPServer:
+    """Create the read-only Flagproof MCPServer instance with all five tools registered."""
+    server = MCPServer("flagproof", instructions=MCP_INSTRUCTIONS)
+    if hasattr(server, "settings") and hasattr(server.settings, "port"):
+        server.settings.port = port
+
+    server.tool(name="flagproof_list_invariants")(flagproof_list_invariants)
+    server.tool(name="flagproof_verify_change")(flagproof_verify_change)
+    server.tool(name="flagproof_explain_user")(flagproof_explain_user)
+    server.tool(name="flagproof_suggest_fix")(flagproof_suggest_fix)
+    server.tool(name="flagproof_propose_invariant")(flagproof_propose_invariant)
+    return server
+
+
+def run_mcp_server(*, http: bool = False, port: int = 8765) -> None:
+    """Run the Flagproof MCP server over stdio (default) or streamable HTTP."""
+    server = build_mcp_server(port=port)
+    transport = "streamable-http" if http else "stdio"
+    server.run(transport=transport)
