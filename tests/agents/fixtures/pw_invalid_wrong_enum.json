@@ -1,0 +1,15 @@
+{
+  "schema": "PolicyWriterOutput",
+  "response": {
+    "status": "ok",
+    "invariant": {
+      "id": "I-900",
+      "description": "x",
+      "severity": "ultra",
+      "never": {
+        "feature": "feature_1",
+        "enabled": true
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "request_hash": "9888ef7706069cc6",
+  "response": {
+    "status": "ok",
+    "invariant": {
+      "id": "I-900",
+      "description": "Free users never get B pricing",
+      "severity": "high",
+      "never": {
+        "all": [
+          {
+            "feature": "feature_4",
+            "serves": "B"
+          },
+          {
+            "user": {
+              "trait_3": {
+                "equals": "free"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

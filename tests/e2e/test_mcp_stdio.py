@@ -103,3 +103,41 @@ def test_mcp_stdio_all_tools(tmp_path: Path) -> None:
     fixes_after = set((REPO_ROOT / "fixes").glob("*")) if (REPO_ROOT / "fixes").exists() else set()
     assert fixes_before == fixes_after
     _ = tmp_path
+
+
+async def _exercise_mcp_with_replay(replay_dir: Path) -> None:
+    env = dict(os.environ)
+    env["FLAGPROOF_DOCUMENT"] = str(DEMO_DOC)
+    env["FLAGPROOF_INVARIANTS"] = str(DEMO_INV)
+    env["FLAGPROOF_LLM_REPLAY"] = str(replay_dir)
+    env["PYTHONPATH"] = str(REPO_ROOT / "src")
+
+    params = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "flagproof", "mcp"],
+        env=env,
+        cwd=str(REPO_ROOT),
+    )
+
+    async with stdio_client(params) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            r_prop = await session.call_tool(
+                "flagproof_propose_invariant",
+                {"text": "Never serve B to free users"},
+            )
+            d_prop = json.loads(r_prop.content[0].text)  # type: ignore[union-attr]
+            assert d_prop["validation"] == "ok"
+            assert d_prop["draft_path"]
+
+            # Clean up written proposal created inside repo proposals/ during MCP test
+            created = REPO_ROOT / d_prop["draft_path"]
+            if created.is_file():
+                created.unlink()
+            if (REPO_ROOT / "proposals").is_dir() and not any((REPO_ROOT / "proposals").iterdir()):
+                (REPO_ROOT / "proposals").rmdir()
+
+
+def test_mcp_stdio_with_llm_replay() -> None:
+    replay_dir = REPO_ROOT / "tests" / "agents" / "fixtures"
+    asyncio.run(_exercise_mcp_with_replay(replay_dir))

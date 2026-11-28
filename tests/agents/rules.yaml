@@ -1,0 +1,84 @@
+rules:
+  - text: "Never show new_pricing B when legacy_tax_rules is off."
+    expected:
+      id: I-900
+      description: No new_pricing B with tax off
+      severity: critical
+      never:
+        all:
+          - { feature: new_pricing, serves: B }
+          - { feature: legacy_tax_rules, enabled: false }
+  - text: "EU free users must never get bulk_discount."
+    expected:
+      id: I-901
+      description: No bulk discount for EU free users
+      severity: high
+      never:
+        all:
+          - { user: { region: { equals: EU }, plan: { equals: free } } }
+          - { feature: bulk_discount, enabled: true }
+  - text: "checkout_cta must never serve urgency."
+    expected:
+      id: I-902
+      description: Never serve urgency variant
+      severity: medium
+      never: { feature: checkout_cta, serves: urgency }
+  - text: "If new_pricing serves B then user must not be on free plan."
+    expected:
+      id: I-903
+      description: Free users never get B pricing
+      severity: high
+      implies:
+        if: { feature: new_pricing, serves: B }
+        then: { user: { plan: { not_equals: free } } }
+  - text: "Enterprise users always keep legacy_tax_rules enabled when on app_build < 400."
+    expected:
+      id: I-904
+      description: Low build never hits retired EU tax off
+      severity: high
+      never:
+        all:
+          - { user: { app_build: { lt: 400 } } }
+          - { feature: legacy_tax_rules, enabled: false }
+  - text: "Never disable new_pricing."
+    expected:
+      id: I-905
+      description: new_pricing is always enabled
+      severity: medium
+      never: { feature: new_pricing, enabled: false }
+  - text: "Internal employees never get checkout_cta upgrade."
+    expected:
+      id: I-906
+      description: Employees do not see upgrade CTA
+      severity: low
+      never:
+        all:
+          - { user: { is_internal: { equals: true } } }
+          - { feature: checkout_cta, serves: upgrade }
+  - text: "Trial users must never get bulk_discount."
+    expected:
+      id: I-907
+      description: Trial users cannot get bulk discount
+      severity: medium
+      never:
+        all:
+          - { user: { plan: { equals: trial } } }
+          - { feature: bulk_discount, enabled: true }
+  - text: "Non-pro users must never get new_pricing B."
+    expected:
+      id: I-908
+      description: Only pro users can receive B pricing
+      severity: high
+      never:
+        all:
+          - { user: { plan: { not_equals: pro } } }
+          - { feature: new_pricing, serves: B }
+  - text: "Users before 2022 in EU on app_build >= 420 never get new_pricing B."
+    expected:
+      id: I-909
+      description: Retired EU segment never gets B pricing
+      severity: critical
+      never:
+        all:
+          - { user: { region: { equals: EU }, signup_year: { lt: 2022 }, app_build: { gte: 420 } } }
+          - { feature: new_pricing, serves: B }

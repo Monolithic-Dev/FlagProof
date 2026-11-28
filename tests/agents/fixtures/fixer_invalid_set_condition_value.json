@@ -1,0 +1,18 @@
+{
+  "schema": "FixerOutput",
+  "response": {
+    "candidates": [
+      {
+        "actions": [
+          {
+            "kind": "set_condition_value",
+            "segment": "segment_1",
+            "operator": "PERCENTAGE_SPLIT",
+            "value": "0"
+          }
+        ],
+        "rationale": "bad"
+      }
+    ]
+  }
+}
