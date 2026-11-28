@@ -17,6 +17,7 @@ from flagproof.config.model import (
     Rule,
     ServeState,
 )
+from flagproof.errors import UsageError
 from flagproof.solver.domains import Domains, TraitSpec, _parse_in_items, coerce_constant
 from flagproof.solver.unsupported import SUPPORTED_OPERATORS, CoverageTracker
 
@@ -78,6 +79,7 @@ class Encoding:
     _segment_terms: dict[int, z3.BoolRef] = field(default_factory=dict)
     _segment_unsupported: dict[int, list[str]] = field(default_factory=dict)
     _served_terms: dict[str, ServedTerm] = field(default_factory=dict)
+    _serving: set[str] = field(default_factory=set)
     _feat_sort_counter: int = 0
 
     def _record_threshold(self, key: int | str, threshold: float, mode: str = "split") -> None:
@@ -412,36 +414,62 @@ class Encoding:
         """Encode and memoise a feature's served (enabled, value) terms."""
         if feature_name in self._served_terms:
             return self._served_terms[feature_name]
+        if feature_name in self._serving:
+            raise UsageError(f"Cyclic feature prerequisite involving {feature_name!r}")
+        self._serving.add(feature_name)
 
-        feature = self.config.features[feature_name]
-        self.identity_override_counts[feature_name] = len(feature.identity_overrides)
-        val_sort, by_key, to_python = self._build_value_sort(feature)
+        try:
+            feature = self.config.features[feature_name]
+            self.identity_override_counts[feature_name] = len(feature.identity_overrides)
+            val_sort, by_key, to_python = self._build_value_sort(feature)
 
-        eff_default = self.override_defaults.get(feature_name, feature.default)
-        en_expr, val_expr = self._encode_feature_value(eff_default, feature.state_id, by_key)
+            eff_default = self.override_defaults.get(feature_name, feature.default)
+            en_expr, val_expr = self._encode_feature_value(eff_default, feature.state_id, by_key)
 
-        # Build nested If chain from lowest priority (last) to highest priority (first)
-        for ov in reversed(feature.overrides):
-            seg_cond = self.segment_match(ov.segment_id)
-            ov_key: int | str = ov.state_id if ov.state_id is not None else feature.state_id
-            ov_en, ov_val = self._encode_feature_value(ov.state, ov_key, by_key)
-            en_expr = cast(z3.BoolRef, z3.If(seg_cond, ov_en, en_expr))
-            val_expr = cast(z3.ExprRef, z3.If(seg_cond, ov_val, val_expr))
+            # Build nested If chain from lowest priority (last) to highest priority (first)
+            for ov in reversed(feature.overrides):
+                seg_cond = self.segment_match(ov.segment_id)
+                ov_key: int | str = ov.state_id if ov.state_id is not None else feature.state_id
+                ov_en, ov_val = self._encode_feature_value(ov.state, ov_key, by_key)
+                en_expr = cast(z3.BoolRef, z3.If(seg_cond, ov_en, en_expr))
+                val_expr = cast(z3.ExprRef, z3.If(seg_cond, ov_val, val_expr))
 
-        term = ServedTerm(
-            enabled=en_expr,
-            value=val_expr,
-            value_sort=val_sort,
-            by_key=by_key,
-            to_python=to_python,
-        )
-        self._served_terms[feature_name] = term
-        return term
+            for prerequisite in feature.prerequisites:
+                if prerequisite.feature not in self.config.features:
+                    raise UsageError(
+                        f"Feature {feature_name!r} has unknown prerequisite "
+                        f"{prerequisite.feature!r}"
+                    )
+                dep = self.served(prerequisite.feature)
+                requirement = dep.enabled if prerequisite.must_be_enabled else z3.Not(dep.enabled)
+                if prerequisite.must_serve is not None:
+                    target = dep.value_const(prerequisite.must_serve)
+                    if target is None:
+                        requirement = cast(z3.BoolRef, z3.BoolVal(False))
+                    else:
+                        requirement = cast(z3.BoolRef, z3.And(requirement, dep.value == target))
+                en_expr = cast(z3.BoolRef, z3.And(en_expr, requirement))
+
+            term = ServedTerm(
+                enabled=en_expr,
+                value=val_expr,
+                value_sort=val_sort,
+                by_key=by_key,
+                to_python=to_python,
+            )
+            self._served_terms[feature_name] = term
+            return term
+        finally:
+            self._serving.discard(feature_name)
 
     def feature_dependency_cone(self, feature_name: str) -> set[int]:
-        """Return all segment IDs referenced by overrides of the given feature."""
+        """Return segments referenced by a feature and its prerequisite dependencies."""
         feature = self.config.features[feature_name]
-        return {ov.segment_id for ov in feature.overrides}
+        out = {ov.segment_id for ov in feature.overrides}
+        for prerequisite in feature.prerequisites:
+            if prerequisite.feature in self.config.features:
+                out.update(self.feature_dependency_cone(prerequisite.feature))
+        return out
 
     def cone_unsupported(self, feature_names: list[str]) -> list[str]:
         """Return unsupported condition IDs inside the dependency cone of feature_names."""

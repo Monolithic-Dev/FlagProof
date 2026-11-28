@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
 import z3
 
 from flagproof.config.hashing import identity_key, percentage_bucket
@@ -431,6 +432,42 @@ def test_coverage_counts_demo_14_of_14() -> None:
     assert cov.rules_total == 14
     assert cov.rules_supported == 14
     assert cov.unsupported == []
+
+
+def test_prerequisite_gates_feature_and_served_value() -> None:
+    from flagproof.config.model import Feature, FeatureValue, Prerequisite
+
+    cfg, _ = _single_rule_config([])
+    cfg.features["dependency"] = Feature(
+        id=2,
+        name="dependency",
+        kind="string",
+        values=["ready", "blocked"],
+        default=FeatureValue(enabled=True, value="blocked"),
+        state_id=2,
+    )
+    cfg.features["f"].prerequisites = [
+        Prerequisite(feature="dependency", must_be_enabled=True, must_serve="ready")
+    ]
+    enc = encode_config(cfg)
+    solver = z3.Solver()
+    solver.add(enc.served("f").enabled)
+    assert solver.check() == z3.unsat
+    cfg.features["dependency"].default.value = "ready"
+    enc = encode_config(cfg)
+    solver = z3.Solver()
+    solver.add(enc.served("f").enabled)
+    assert solver.check() == z3.sat
+
+
+def test_cyclic_prerequisite_is_rejected() -> None:
+    from flagproof.config.model import Prerequisite
+    from flagproof.errors import UsageError
+
+    cfg, _ = _single_rule_config([])
+    cfg.features["f"].prerequisites = [Prerequisite(feature="f")]
+    with pytest.raises(UsageError, match="Cyclic feature prerequisite"):
+        encode_config(cfg).served("f")
 
 
 def test_demo_200_random_users_agree_with_replay() -> None:
