@@ -19,6 +19,8 @@ SUPPORTED_OPERATORS: frozenset[str] = frozenset(
         "IS_NOT_SET",
         "MODULO",
         "PERCENTAGE_SPLIT",
+        "CONTAINS",
+        "NOT_CONTAINS",
     }
 )
 

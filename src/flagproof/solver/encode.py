@@ -182,6 +182,27 @@ class Encoding:
             # Flagsmith IN casts only int (not float or bool) against string set
             return cast(z3.BoolRef, z3.BoolVal(False))
 
+        if op in ("CONTAINS", "NOT_CONTAINS"):
+            if spec.type != "string" or spec.allowed_values is None:
+                return self._unsupported_var(
+                    cond,
+                    segment_id,
+                    segment_name,
+                    "closed_string_domain_required",
+                )
+            self.tracker.record_supported(cond)
+            matches = [
+                val_var == self.domains.string_const(prop, literal)
+                for literal in spec.allowed_values
+                if (cond.value in literal) == (op == "CONTAINS")
+            ]
+            body = (
+                cast(z3.BoolRef, z3.Or(*matches))
+                if matches
+                else cast(z3.BoolRef, z3.BoolVal(False))
+            )
+            return cast(z3.BoolRef, z3.And(isset_var, body))
+
         if op in _COMPARISON_OPS:
             self.tracker.record_supported(cond)
             if spec.type not in ("int", "float"):
