@@ -8,7 +8,7 @@ from flagproof.constants import RECHECK_TIMEOUT_MS
 def cvc5_available() -> bool:
     """Return True if optional cvc5 dependency is importable."""
     try:
-        import cvc5  # noqa: F401
+        import cvc5  # type: ignore[import-untyped]  # noqa: F401
 
         return True
     except ImportError:

@@ -217,7 +217,7 @@ def replay_user(
 ) -> dict[str, ServeState]:
     """Evaluate all feature states for a user through Flagsmith's real flag engine."""
     ctx = _config_to_evaluation_context(config, traits, identifier)
-    result = get_evaluation_result(ctx)
+    result = get_evaluation_result(ctx)  # type: ignore[arg-type]
     flags = result.get("flags") or {}
     return {
         fname: ServeState(

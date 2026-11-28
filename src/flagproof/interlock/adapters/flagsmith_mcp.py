@@ -149,7 +149,7 @@ def translate_tool_call(
             feature=feat,
             segment=seg,
             serve=_extract_serve(tool_input),
-            priority=prio if isinstance(prio, (int, str)) else "top",
+            priority=prio if isinstance(prio, int) or prio in ("top", "bottom") else "top",
         )
         return MappedChangeCall(short, Change(environment=config.environment, actions=[action]))
 
@@ -176,7 +176,7 @@ def translate_tool_call(
                 feature=feat,
                 segment=seg,
                 serve=_extract_serve(tool_input),
-                priority=prio if isinstance(prio, (int, str)) else "top",
+                priority=prio if isinstance(prio, int) or prio in ("top", "bottom") else "top",
             )
             return MappedChangeCall(short, Change(environment=config.environment, actions=[act_ov]))
         if tool_input.get("segment") or tool_input.get("segment_id"):

@@ -182,11 +182,13 @@ def compute_exposure(
     else:
         tier = Tier.T1
 
-    return ExposureReport(
-        exposure_class=exp_class,
-        behaviour_equal=not any_diff and not any_unknown,
-        unknown=any_unknown,
-        tier=tier,
-        features=feat_reports,
-        notes=notes,
+    return ExposureReport.model_validate(
+        {
+            "class": exp_class,
+            "behaviour_equal": not any_diff and not any_unknown,
+            "unknown": any_unknown,
+            "tier": tier,
+            "features": feat_reports,
+            "notes": notes,
+        }
     )

@@ -667,6 +667,7 @@ def explain_cmd(
             command="explain",
             environment=config.environment,
             config_sha256=sha,
+            finding_ids=[],
             result="ok" if agrees else "mismatch",
             exit_code=EXIT_OK,
             write=False,
