@@ -425,6 +425,24 @@ def test_unsupported_becomes_free_bool_and_is_counted() -> None:
     assert enc.cone_unsupported(["f"]) == ["1.0.0"]
 
 
+def test_contains_is_exact_for_closed_string_domains() -> None:
+    cfg, _ = _single_rule_config(
+        [Condition(id="1.0.0", operator="CONTAINS", property="plan", value="pro")]
+    )
+    declared = {"plan": TraitSpec(name="plan", type="string", allowed_values=["pro", "enterprise"])}
+    enc = encode_config(cfg, domains=Domains.from_config(cfg, declared=declared))
+    assert enc.coverage().unsupported == []
+    assert enc.coverage().rules_supported == 1
+
+
+def test_contains_open_domain_is_unknown() -> None:
+    cfg, _ = _single_rule_config(
+        [Condition(id="1.0.0", operator="CONTAINS", property="plan", value="pro")]
+    )
+    enc = encode_config(cfg)
+    assert enc.coverage().unsupported[0].reason == "closed_string_domain_required"
+
+
 def test_coverage_counts_demo_14_of_14() -> None:
     cfg, _ = load_config(document=DEMO_DIR / "environment-document.json")
     enc = encode_config(cfg)
