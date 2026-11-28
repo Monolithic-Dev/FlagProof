@@ -24,6 +24,12 @@ def _state_signature(
     return tuple((f, state[f].enabled, state[f].value) for f in features)
 
 
+def _sig_sort_key(
+    sig: tuple[tuple[str, bool, str | int | bool | None], ...],
+) -> tuple[tuple[str, bool, str], ...]:
+    return tuple((f, en, "" if v is None else str(v)) for f, en, v in sig)
+
+
 def state_delta(
     base_enc: Encoding,
     new_enc: Encoding,
@@ -42,8 +48,12 @@ def state_delta(
     base_by_sig = {_state_signature(s, tracked): s for s in base_rs.states}
     new_by_sig = {_state_signature(s, tracked): s for s in new_rs.states}
 
-    added = [new_by_sig[sig] for sig in new_by_sig if sig not in base_by_sig]
-    removed = [base_by_sig[sig] for sig in base_by_sig if sig not in new_by_sig]
+    added = [
+        new_by_sig[sig] for sig in sorted(new_by_sig, key=_sig_sort_key) if sig not in base_by_sig
+    ]
+    removed = [
+        base_by_sig[sig] for sig in sorted(base_by_sig, key=_sig_sort_key) if sig not in new_by_sig
+    ]
     return StateDelta(
         added=added,
         removed=removed,

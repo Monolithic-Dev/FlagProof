@@ -8,7 +8,8 @@ day0:
 	uv run python scripts/day0_checks.py
 
 demo:
-	@echo "not implemented yet (phase 6)" && exit 1
+	-uv run flagproof verify --document demo/environment-document.json --invariants flagproof.yaml --out out --no-llm --roster demo/roster.json
+	uv run python -c "import os, pathlib, webbrowser; p = pathlib.Path('out/report.html').resolve(); print('Report:', p); os.getenv('NO_BROWSER') == '1' or webbrowser.open(p.as_uri())"
 
 gate-parity:
 	uv run pytest tests/parity -q
@@ -18,7 +19,7 @@ gate-scene1:
 	uv run pytest tests/e2e/test_scene1.py -q
 
 gate-product:
-	@echo "not implemented yet (phase 6)" && exit 1
+	uv run pytest tests/e2e -q -k "not watcher"
 
 gate-freeze:
 	@echo "not implemented yet (phase 9)" && exit 1
