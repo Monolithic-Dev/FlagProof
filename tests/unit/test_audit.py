@@ -27,6 +27,7 @@ def test_append_creates_dir_0700(tmp_path: Path) -> None:
     if os.name == "posix":
         mode = stat.S_IMODE(audit_file.parent.stat().st_mode)
         assert mode == 0o700
+        assert stat.S_IMODE(audit_file.stat().st_mode) == 0o600
 
 
 def test_rejects_key_like_values(tmp_path: Path) -> None:
