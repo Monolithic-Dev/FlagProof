@@ -59,6 +59,8 @@ def append_audit(
     *,
     write: bool = False,
     detail: dict[str, Any] | None = None,
+    decision: str | None = None,
+    receipt_id: str | None = None,
     audit_path: Path | None = None,
 ) -> Path:
     """Append one JSONL audit entry to .flagproof/audit.jsonl and return the file path."""
@@ -88,6 +90,10 @@ def append_audit(
         "write": write,
         "detail": clean_detail,
     }
+    if decision is not None:
+        entry["decision"] = decision
+    if receipt_id is not None:
+        entry["receipt_id"] = receipt_id
     with target.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(entry, separators=(",", ":")) + "\n")
     return target

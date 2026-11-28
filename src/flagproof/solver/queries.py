@@ -254,7 +254,12 @@ def preserve_check(
         return KeepResult(keep_id=keep.id, result="UNKNOWN", reason="keep_unknown")
 
     feats = expr_features(keep.expect)
-    witness = build_witness(new_enc, qr.model, feats)
+    witness = build_witness(
+        new_enc,
+        qr.model,
+        feats,
+        extra_thresholds=old_enc.bucket_thresholds,
+    )
     if witness.identifier is None:
         return KeepResult(
             keep_id=keep.id,

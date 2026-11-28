@@ -8,14 +8,23 @@ from pydantic import BaseModel, Field
 
 from flagproof.actions.apply_memory import apply_actions
 from flagproof.actions.model import Change
+from flagproof.checks.exposure import ExposureReport, compute_exposure
 from flagproof.checks.fixprove import FixResult, generate_fixes
 from flagproof.checks.states import StateDelta, state_delta
 from flagproof.checks.verify import Finding, verify
 from flagproof.config.model import ConfigModel, Coverage, Witness
-from flagproof.constants import SOLVER_TIMEOUT_MS, Verdict
+from flagproof.constants import SOLVER_TIMEOUT_MS, Tier, Verdict
 from flagproof.errors import UsageError
 from flagproof.invariants.compile import invariant_features
 from flagproof.invariants.schema import InvariantFile
+from flagproof.receipt import (
+    Receipt,
+    ReceiptInvariant,
+    ReceiptKeep,
+    build_receipt,
+    canonical_hash_obj,
+    save_receipt,
+)
 from flagproof.solver.domains import Domains
 from flagproof.solver.encode import encode_config
 from flagproof.solver.queries import keep_absolute, preserve_check
@@ -44,6 +53,10 @@ class DiffResult(BaseModel):
     still_proved: list[str] = Field(default_factory=list)
     keeps: list[KeepOutcome] = Field(default_factory=list)
     state_delta: StateDelta = Field(default_factory=StateDelta)
+    tier: Tier = Tier.T0
+    exposure: ExposureReport = Field(default_factory=ExposureReport)
+    receipt_id: str = ""
+    receipt: Receipt | None = Field(default=None, exclude=True)
     alternatives: list[FixResult] = Field(default_factory=list)
     coverage: Coverage
     notes: list[str] = Field(default_factory=list)
@@ -58,6 +71,7 @@ def diff_change(
     *,
     timeout_ms: int = SOLVER_TIMEOUT_MS,
     alternatives: bool = False,
+    save_receipt_to: bool = False,
 ) -> DiffResult:
     """Apply change actions in memory and verify invariants, keeps, and state delta."""
     if change.environment != config.environment:
@@ -134,6 +148,27 @@ def diff_change(
     if is_noop:
         notes.append("no effective change")
 
+    exp = compute_exposure(old_enc, new_enc, inv_file, diff_verdict=verdict, timeout_ms=timeout_ms)
+    inv_rows = [
+        ReceiptInvariant(id=f.invariant_id or f.id, result=f.verdict.value)
+        for f in new_doc.findings
+    ]
+    keep_rows = [ReceiptKeep(id=k.id, result=k.result) for k in keep_outcomes]
+    rec = build_receipt(
+        environment=config.environment,
+        base_config_sha256=config.config_sha256,
+        change_sha256=canonical_hash_obj(change.model_dump(mode="json")),
+        invariants_sha256=canonical_hash_obj(inv_file.model_dump(mode="json")),
+        verdict=verdict,
+        tier=exp.tier,
+        exposure=exp,
+        invariants=inv_rows,
+        keeps=keep_rows,
+        coverage=new_doc.coverage,
+    )
+    if save_receipt_to:
+        save_receipt(rec)
+
     alts: list[FixResult] = []
     if alternatives:
         for viol in [*new_violations, *pre_existing]:
@@ -150,6 +185,10 @@ def diff_change(
         still_proved=still_proved,
         keeps=keep_outcomes,
         state_delta=delta,
+        tier=exp.tier,
+        exposure=exp,
+        receipt_id=rec.receipt_id,
+        receipt=rec,
         alternatives=alts,
         coverage=new_doc.coverage,
         notes=notes,

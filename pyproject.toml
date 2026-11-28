@@ -23,6 +23,7 @@ dependencies = [
 
 [project.optional-dependencies]
 watch = ["fastapi", "uvicorn"]
+recheck = ["cvc5"]
 dev = [
     "pytest",
     "hypothesis",

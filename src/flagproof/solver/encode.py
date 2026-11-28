@@ -73,6 +73,8 @@ class Encoding:
     bucket_thresholds: dict[int | str, set[float]] = field(default_factory=dict)
     bucket_modes: dict[int | str, str] = field(default_factory=dict)
     allow_identity_jsonpath: bool = False
+    split_symbols: dict[int, z3.ArithRef] = field(default_factory=dict)
+    override_defaults: dict[str, FeatureValue] = field(default_factory=dict)
     _segment_terms: dict[int, z3.BoolRef] = field(default_factory=dict)
     _segment_unsupported: dict[int, list[str]] = field(default_factory=dict)
     _served_terms: dict[str, ServedTerm] = field(default_factory=dict)
@@ -103,6 +105,10 @@ class Encoding:
             )
 
         if op == "PERCENTAGE_SPLIT":
+            if segment_id in self.split_symbols:
+                b = self.domains.bucket(segment_id)
+                self.tracker.record_supported(cond)
+                return cast(z3.BoolRef, b <= self.split_symbols[segment_id])
             try:
                 threshold = float(cond.value)
             except ValueError:
@@ -332,9 +338,10 @@ class Encoding:
                 seen.add(k)
                 possible.append(v)
 
-        add_val(feature.default.value)
-        if feature.default.allocations:
-            for variant_val in feature.default.allocations:
+        eff_default = self.override_defaults.get(feature.name, feature.default)
+        add_val(eff_default.value)
+        if eff_default.allocations:
+            for variant_val in eff_default.allocations:
                 add_val(variant_val)
         for v in feature.values:
             add_val(v)
@@ -410,7 +417,8 @@ class Encoding:
         self.identity_override_counts[feature_name] = len(feature.identity_overrides)
         val_sort, by_key, to_python = self._build_value_sort(feature)
 
-        en_expr, val_expr = self._encode_feature_value(feature.default, feature.state_id, by_key)
+        eff_default = self.override_defaults.get(feature_name, feature.default)
+        en_expr, val_expr = self._encode_feature_value(eff_default, feature.state_id, by_key)
 
         # Build nested If chain from lowest priority (last) to highest priority (first)
         for ov in reversed(feature.overrides):
@@ -457,6 +465,8 @@ def encode_config(
     *,
     all_segments: bool = False,
     allow_identity_jsonpath: bool = False,
+    split_symbols: dict[int, z3.ArithRef] | None = None,
+    override_defaults: dict[str, FeatureValue] | None = None,
 ) -> Encoding:
     """Create an Encoding and encode segments + features deterministically."""
     extra_strings: dict[str, set[str]] = {}
@@ -483,6 +493,8 @@ def encode_config(
         config=config,
         domains=domains,
         allow_identity_jsonpath=allow_identity_jsonpath,
+        split_symbols=dict(split_symbols or {}),
+        override_defaults=dict(override_defaults or {}),
     )
 
     referenced_segments = {

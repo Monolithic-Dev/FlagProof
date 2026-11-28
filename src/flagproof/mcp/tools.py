@@ -228,6 +228,7 @@ def flagproof_verify_change(
             finding_ids=[f.id for f in res.new_violations],
             exit_code=0 if res.verdict == Verdict.PROVED else 1,
             write=False,
+            receipt_id=res.receipt_id,
         )
         return out
     except Exception as exc:  # noqa: BLE001

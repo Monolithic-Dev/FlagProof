@@ -224,6 +224,27 @@ class Keep(BaseModel):
         return self
 
 
+class RiskEntry(BaseModel):
+    """Human-owned risk polarity specification for a feature in flagproof.yaml."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    risky: str
+
+    @field_validator("risky")
+    @classmethod
+    def _valid_risky(cls, v: str) -> str:
+        if v in ("enabled", "disabled"):
+            return v
+        if v.startswith("variant:") and len(v) > len("variant:"):
+            return v
+        if v.startswith("value:") and len(v) > len("value:"):
+            return v
+        raise ValueError(
+            "risky must be 'enabled', 'disabled', 'variant:<name>', or 'value:<literal>'"
+        )
+
+
 class InvariantFile(BaseModel):
     """Top-level structure of flagproof.yaml."""
 
@@ -232,6 +253,7 @@ class InvariantFile(BaseModel):
     version: Literal[1]
     environment: str
     traits: dict[str, TraitSpec] = Field(default_factory=dict)
+    risk: dict[str, RiskEntry] = Field(default_factory=dict)
     invariants: list[Invariant] = Field(default_factory=list)
     keeps: list[Keep] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list, exclude=True)
