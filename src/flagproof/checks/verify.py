@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -126,10 +127,34 @@ def verify(
                 f"{cnt} identities have overrides for feature {fname}; not covered by the proof"
             )
 
+    roster_traits: list[dict[str, Any]] | None = None
+    roster_weights: list[float] | None = None
     roster_served: list[dict[str, ServeState]] | None = None
     if roster is not None:
+        roster_traits = []
+        roster_weights = []
+        for idx, entry in enumerate(roster):
+            if "traits" in entry:
+                traits = entry["traits"]
+                weight = entry.get("weight", 1.0)
+                if not isinstance(traits, dict):
+                    raise ValueError(f"Roster entry {idx} traits must be an object")
+            else:
+                traits = entry
+                weight = 1.0
+            try:
+                numeric_weight = float(weight)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"Roster entry {idx} weight must be numeric") from exc
+            if not math.isfinite(numeric_weight) or numeric_weight < 0:
+                raise ValueError(f"Roster entry {idx} weight must be finite and non-negative")
+            roster_traits.append(traits)
+            roster_weights.append(numeric_weight)
+        if not roster_traits or sum(roster_weights) <= 0:
+            raise ValueError("Roster weights must have a positive total")
         roster_served = [
-            replay_user(config, traits, f"fp-roster-{idx:04d}") for idx, traits in enumerate(roster)
+            replay_user(config, traits, f"fp-roster-{idx:04d}")
+            for idx, traits in enumerate(roster_traits)
         ]
 
     finding_seq = 0
@@ -253,13 +278,22 @@ def verify(
         } or confirm.served
         witness.served = relevant_served
 
-        if roster is not None and roster_served is not None:
+        if roster_traits is not None and roster_served is not None and roster_weights is not None:
             matches = sum(
                 1
-                for traits, srv in zip(roster, roster_served, strict=True)
+                for traits, srv in zip(roster_traits, roster_served, strict=True)
                 if eval_invariant_violation_concrete(inv, traits, srv, inv_file.traits)
             )
-            witness.roster_matches = (matches, len(roster))
+            weighted_total = sum(roster_weights)
+            weighted_matches = sum(
+                weight
+                for traits, srv, weight in zip(
+                    roster_traits, roster_served, roster_weights, strict=True
+                )
+                if eval_invariant_violation_concrete(inv, traits, srv, inv_file.traits)
+            )
+            witness.roster_matches = (matches, len(roster_traits))
+            witness.roster_weighted_share = weighted_matches / weighted_total
 
         violated_cnt += 1
         findings.append(

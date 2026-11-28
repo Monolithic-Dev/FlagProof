@@ -110,6 +110,10 @@ User operators: `equals`, `not_equals`, `gt`, `gte`, `lt`, `lte`, `in` (list), `
 | `description` | string | yes | |
 | `mode` | `preserve`\|`absolute` | no (default `preserve`) | |
 | `population` | expr over user atoms only | yes | |
+
+The optional `--roster` file accepts either the original list of trait objects or weighted entries
+of the form `{traits: {...}, weight: 2.5}`. Findings retain the raw match count and additionally
+report the weighted population share when weights are supplied (or default to weight `1`).
 | `expect` | expr | yes | |
 
 Semantics:

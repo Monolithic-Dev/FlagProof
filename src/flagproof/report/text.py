@@ -59,6 +59,11 @@ def render_text(
                 if roster_note and f.witness.roster_matches is not None:
                     m, tot = f.witness.roster_matches
                     lines.append(f"         matches {m} of {tot:,} roster users")
+                    if f.witness.roster_weighted_share is not None:
+                        lines.append(
+                            f"         weighted population share: "
+                            f"{f.witness.roster_weighted_share:.2%}"
+                        )
         elif f.verdict == Verdict.PROVED:
             icon = "[OK] " if ascii_icons else ""
             verdict_str = f"{icon}PROVED"
