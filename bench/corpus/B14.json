@@ -1,0 +1,12 @@
+{
+  "environment": "demo",
+  "actions": [
+    {
+      "kind": "add_segment_condition",
+      "segment": "beta_pro",
+      "operator": "NOT_EQUAL",
+      "property": "region",
+      "value": "EU"
+    }
+  ]
+}

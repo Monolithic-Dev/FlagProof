@@ -1,0 +1,10 @@
+{
+  "environment": "demo",
+  "actions": [
+    {
+      "kind": "remove_segment_override",
+      "feature": "bulk_discount",
+      "segment": "eu_users"
+    }
+  ]
+}

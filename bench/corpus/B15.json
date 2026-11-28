@@ -1,0 +1,10 @@
+{
+  "environment": "demo",
+  "actions": [
+    {
+      "kind": "remove_segment_override",
+      "feature": "new_pricing",
+      "segment": "beta_pro"
+    }
+  ]
+}

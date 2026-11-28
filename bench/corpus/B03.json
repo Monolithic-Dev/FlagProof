@@ -1,0 +1,15 @@
+{
+  "environment": "demo",
+  "actions": [
+    {
+      "kind": "set_segment_override",
+      "feature": "new_pricing",
+      "segment": "kr_beta",
+      "serve": {
+        "enabled": true,
+        "value": "B"
+      },
+      "priority": "top"
+    }
+  ]
+}

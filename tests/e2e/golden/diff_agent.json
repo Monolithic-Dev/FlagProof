@@ -136,6 +136,29 @@
     "removed": [],
     "truncated": false
   },
+  "tier": "T3",
+  "exposure": {
+    "class": "EXPANDING",
+    "behaviour_equal": false,
+    "unknown": false,
+    "tier": "T3",
+    "features": {
+      "new_pricing": {
+        "risky": "variant:B",
+        "gained": true,
+        "lost": false,
+        "unknown": false,
+        "examples": [
+          {
+            "plan": "pro",
+            "bucket": 47.55
+          }
+        ]
+      }
+    },
+    "notes": []
+  },
+  "receipt_id": "sha256:ea577740c5be10fb84e9197cc3352f6e36f471e8ed93df5dc7d05405b97599c7",
   "alternatives": [],
   "coverage": {
     "rules_total": 14,

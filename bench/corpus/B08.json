@@ -1,0 +1,11 @@
+{
+  "environment": "demo",
+  "actions": [
+    {
+      "kind": "set_override_priority",
+      "feature": "bulk_discount",
+      "segment": "new_signups",
+      "priority": 1
+    }
+  ]
+}

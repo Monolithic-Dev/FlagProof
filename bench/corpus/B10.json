@@ -1,0 +1,12 @@
+{
+  "environment": "demo",
+  "actions": [
+    {
+      "kind": "set_environment_default",
+      "feature": "bulk_discount",
+      "serve": {
+        "enabled": true
+      }
+    }
+  ]
+}

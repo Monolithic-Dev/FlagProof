@@ -1,0 +1,12 @@
+{
+  "environment": "demo",
+  "actions": [
+    {
+      "kind": "set_environment_default",
+      "feature": "legacy_tax_rules",
+      "serve": {
+        "enabled": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "environment": "demo",
+  "actions": [
+    {
+      "kind": "set_segment_override",
+      "feature": "recs_v2",
+      "segment": "kr_beta",
+      "serve": {
+        "enabled": true
+      },
+      "priority": "top"
+    }
+  ]
+}

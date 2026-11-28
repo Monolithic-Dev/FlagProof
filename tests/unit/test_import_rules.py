@@ -19,6 +19,7 @@ FORBIDDEN_MATRIX: dict[str, tuple[str, ...]] = {
     "agents": ("flagsmith.writer",),
     "mcp": ("flagsmith.writer", "apply"),
     "watch": ("flagsmith.writer", "apply"),
+    "interlock": ("flagsmith.writer", "apply"),
 }
 
 

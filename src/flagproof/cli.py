@@ -34,6 +34,7 @@ from flagproof.constants import (
     MAX_FIX_CANDIDATES,
     SOLVER_TIMEOUT_MS,
     CandidateStatus,
+    CollisionVerdict,
     PreflightVerdict,
     Verdict,
 )
@@ -452,9 +453,13 @@ def lint_cmd(
 def diff_cmd(
     ctx: typer.Context,
     change: Annotated[
-        Path,
+        Path | None,
         typer.Option("--change", help="Proposed change JSON or YAML file."),
-    ],
+    ] = None,
+    between: Annotated[
+        tuple[Path, Path] | None,
+        typer.Option("--between", help="Compare two environment document snapshots: OLD NEW."),
+    ] = None,
     alternatives: Annotated[
         bool,
         typer.Option("--alternatives", help="Generate safe fix alternatives on violation."),
@@ -495,6 +500,43 @@ def diff_cmd(
         environment=environment,
     )
     try:
+        if between is not None:
+            from flagproof.checks.culprit import behavioural_diff
+
+            old_cfg, _ = load_config(document=between[0], environment=opts.environment)
+            new_cfg, _ = load_config(document=between[1], environment=opts.environment)
+            inv_file = load_invariants(
+                opts.invariants,
+                new_cfg,
+                environment_override=opts.environment,
+            )
+            brep = behavioural_diff(old_cfg, new_cfg, inv_file, timeout_ms=opts.timeout_ms)
+            _ensure_out_dir(opts.out)
+            (opts.out / "between.json").write_text(
+                brep.model_dump_json(by_alias=True, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            if output_fmt == "json":
+                typer.echo(brep.model_dump_json(by_alias=True, indent=2))
+            else:
+                lines = [
+                    f"Behaviour changed for {len(brep.changed_features)} feature(s): "
+                    + (", ".join(c.feature for c in brep.changed_features) or "none"),
+                    f"  {brep.culprit_summary}",
+                ]
+                for v in brep.new_violations:
+                    w = (
+                        " ".join(f"{k}={val}" for k, val in v.witness.traits.items())
+                        if v.witness
+                        else ""
+                    )
+                    lines.append(f"  violation: {v.invariant_id} ({w})")
+                typer.echo("\n".join(lines))
+            raise typer.Exit(EXIT_VIOLATED if brep.new_violations else EXIT_OK)
+
+        if change is None:
+            raise UsageError("Provide --change FILE or --between OLD NEW.", path="change")
+
         config, sha = load_config(
             document=opts.document,
             environment=opts.environment,
@@ -1284,7 +1326,7 @@ def preflight_cmd(
             api_url=os.getenv("FLAGSMITH_API_URL", "https://api.flagsmith.com"),
             server_key=os.getenv("FLAGSMITH_SERVER_KEY"),
         )
-        inv_file = load_invariants(invariants, cfg, override_environment=environment)
+        inv_file = load_invariants(invariants, cfg, environment_override=environment)
         spec = load_experiment_spec(experiment)
         res = preflight_experiment(cfg, inv_file, spec, timeout_ms=SOLVER_TIMEOUT_MS)
         if output_format.lower() == "json":
@@ -1336,7 +1378,7 @@ def ramp_cmd(
             api_url=os.getenv("FLAGSMITH_API_URL", "https://api.flagsmith.com"),
             server_key=os.getenv("FLAGSMITH_SERVER_KEY"),
         )
-        inv_file = load_invariants(invariants, cfg, override_environment=environment)
+        inv_file = load_invariants(invariants, cfg, environment_override=environment)
         ramp_plan = load_ramp_plan(plan)
         res = check_ramp(cfg, inv_file, ramp_plan, timeout_ms=SOLVER_TIMEOUT_MS)
         if output_format.lower() == "json":
@@ -1349,6 +1391,424 @@ def ramp_cmd(
         if res.verdict == Verdict.VIOLATED:
             raise typer.Exit(EXIT_VIOLATED)
         raise typer.Exit(EXIT_UNKNOWN)
+    except FlagproofError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from exc
+
+
+@app.command("atlas")
+def atlas_cmd(
+    document: Annotated[
+        Path | None,
+        typer.Option("--document", "-d", envvar="FLAGPROOF_DOCUMENT"),
+    ] = None,
+    invariants: Annotated[
+        Path,
+        typer.Option("--invariants", "-i", envvar="FLAGPROOF_INVARIANTS"),
+    ] = Path("flagproof.yaml"),
+    environment: Annotated[
+        str | None,
+        typer.Option("--environment", "-e", envvar="FLAGPROOF_ENVIRONMENT"),
+    ] = None,
+    features: Annotated[
+        str | None,
+        typer.Option("--features", help="Comma-separated feature subset."),
+    ] = None,
+    invariants_only: Annotated[
+        bool,
+        typer.Option("--invariants-only", help="Track only invariant/keep features."),
+    ] = False,
+    output_format: Annotated[
+        str,
+        typer.Option("--format", help="Output format: text, json, or html."),
+    ] = "text",
+    out_file: Annotated[
+        Path | None,
+        typer.Option("--out-file", help="Optional destination path when writing HTML."),
+    ] = None,
+) -> None:
+    """Compute the reachable-state Atlas with minimum segment overlap depth (FR-32)."""
+    from flagproof.checks.atlas import build_atlas
+    from flagproof.report.atlas_card import render_atlas_html, render_atlas_text
+
+    try:
+        cfg, _ = load_config(
+            document=document,
+            environment=environment,
+            api_url=os.getenv("FLAGSMITH_API_URL", "https://api.flagsmith.com"),
+            server_key=os.getenv("FLAGSMITH_SERVER_KEY"),
+        )
+        inv_file = load_invariants(invariants, cfg, environment_override=environment)
+        f_list = [x.strip() for x in features.split(",") if x.strip()] if features else None
+        rep = build_atlas(
+            cfg,
+            inv_file,
+            features=f_list,
+            invariants_only=invariants_only,
+            timeout_ms=SOLVER_TIMEOUT_MS,
+        )
+        fmt_l = output_format.lower()
+        if fmt_l == "json":
+            typer.echo(rep.model_dump_json(by_alias=True, indent=2))
+        elif fmt_l == "html":
+            html_txt = render_atlas_html(rep)
+            dest = out_file or Path("out/atlas.html")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(html_txt, encoding="utf-8")
+            typer.echo(f"Atlas HTML written to {dest}")
+        else:
+            typer.echo(render_atlas_text(rep))
+        raise typer.Exit(EXIT_OK)
+    except FlagproofError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from exc
+
+
+@app.command("collide")
+def collide_cmd(
+    changes: Annotated[
+        list[Path],
+        typer.Argument(help="Two or more change JSON/YAML files to compose and check."),
+    ],
+    document: Annotated[
+        Path | None,
+        typer.Option("--document", "-d", envvar="FLAGPROOF_DOCUMENT"),
+    ] = None,
+    invariants: Annotated[
+        Path,
+        typer.Option("--invariants", "-i", envvar="FLAGPROOF_INVARIANTS"),
+    ] = Path("flagproof.yaml"),
+    environment: Annotated[
+        str | None,
+        typer.Option("--environment", "-e", envvar="FLAGPROOF_ENVIRONMENT"),
+    ] = None,
+    max_orders: Annotated[
+        int,
+        typer.Option("--max-orders", help="Maximum composition permutations to check."),
+    ] = 24,
+    output_format: Annotated[
+        str,
+        typer.Option("--format", help="Output format: text or json."),
+    ] = "text",
+) -> None:
+    """Compose multiple change files across merge orders and detect joint violations."""
+    from flagproof.checks.collide import collide_changes, render_collide_text
+
+    try:
+        cfg, _ = load_config(
+            document=document,
+            environment=environment,
+            api_url=os.getenv("FLAGSMITH_API_URL", "https://api.flagsmith.com"),
+            server_key=os.getenv("FLAGSMITH_SERVER_KEY"),
+        )
+        inv_file = load_invariants(invariants, cfg, environment_override=environment)
+        loaded_changes = [load_change(p) for p in changes]
+        res = collide_changes(
+            cfg,
+            inv_file,
+            loaded_changes,
+            max_orders=max_orders,
+            timeout_ms=SOLVER_TIMEOUT_MS,
+        )
+        if output_format.lower() == "json":
+            typer.echo(res.model_dump_json(by_alias=True, indent=2))
+        else:
+            typer.echo(render_collide_text(res))
+
+        if res.verdict == CollisionVerdict.SAFE_TOGETHER:
+            raise typer.Exit(EXIT_OK)
+        if res.verdict == CollisionVerdict.ORDER_DEPENDENT:
+            raise typer.Exit(EXIT_UNKNOWN)
+        raise typer.Exit(EXIT_VIOLATED)
+    except FlagproofError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from exc
+
+
+@app.command("ask")
+def ask_cmd(
+    question: Annotated[str, typer.Argument(help="Question about flag targeting rules or users.")],
+    document: Annotated[
+        Path | None,
+        typer.Option("--document", "-d", envvar="FLAGPROOF_DOCUMENT"),
+    ] = None,
+    invariants: Annotated[
+        Path,
+        typer.Option("--invariants", "-i", envvar="FLAGPROOF_INVARIANTS"),
+    ] = Path("flagproof.yaml"),
+    environment: Annotated[
+        str | None,
+        typer.Option("--environment", "-e", envvar="FLAGPROOF_ENVIRONMENT"),
+    ] = None,
+    no_llm: Annotated[bool, typer.Option("--no-llm")] = False,
+    output_format: Annotated[
+        str,
+        typer.Option("--format", help="Output format: text or json."),
+    ] = "text",
+) -> None:
+    """Answer a question over environment rules using the solver and Flagsmith engine (FR-31)."""
+    from flagproof.ask.execute import execute_query
+    from flagproof.ask.planner import plan_question
+    from flagproof.ask.render import render_answer_text
+
+    try:
+        cfg, _ = load_config(
+            document=document,
+            environment=environment,
+            api_url=os.getenv("FLAGSMITH_API_URL", "https://api.flagsmith.com"),
+            server_key=os.getenv("FLAGSMITH_SERVER_KEY"),
+        )
+        inv_file = load_invariants(invariants, cfg, environment_override=environment)
+        q_ir = plan_question(question, cfg, inv_file, no_llm=no_llm)
+        ans = execute_query(q_ir, cfg, inv_file, timeout_ms=SOLVER_TIMEOUT_MS)
+        if output_format.lower() == "json":
+            typer.echo(ans.model_dump_json(by_alias=True, indent=2))
+        else:
+            typer.echo(render_answer_text(ans))
+        raise typer.Exit(EXIT_UNKNOWN if ans.verdict == Verdict.UNKNOWN else EXIT_OK)
+    except FlagproofError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from exc
+
+
+@app.command("why-not")
+def why_not_cmd(
+    feature: Annotated[str, typer.Option("--feature", help="Target feature name.")],
+    state: Annotated[
+        str, typer.Option("--state", help="Wanted state (enabled, disabled, variant).")
+    ],
+    traits: Annotated[str, typer.Option("--traits", help="User traits JSON object.")] = "{}",
+    identifier: Annotated[
+        str, typer.Option("--identifier", help="User identifier.")
+    ] = "fp-whynot-000001",
+    document: Annotated[
+        Path | None,
+        typer.Option("--document", "-d", envvar="FLAGPROOF_DOCUMENT"),
+    ] = None,
+    invariants: Annotated[
+        Path,
+        typer.Option("--invariants", "-i", envvar="FLAGPROOF_INVARIANTS"),
+    ] = Path("flagproof.yaml"),
+    environment: Annotated[
+        str | None,
+        typer.Option("--environment", "-e", envvar="FLAGPROOF_ENVIRONMENT"),
+    ] = None,
+    output_format: Annotated[
+        str,
+        typer.Option("--format", help="Output format: text or json."),
+    ] = "text",
+) -> None:
+    """Find minimal trait changes explaining why a user does not get a feature state."""
+    from flagproof.ask.render import render_whynot_text
+    from flagproof.checks.whynot import why_not
+
+    try:
+        try:
+            traits_obj = json.loads(traits)
+        except json.JSONDecodeError as exc:
+            raise UsageError(f"Invalid --traits JSON: {exc}", path="traits") from exc
+        if not isinstance(traits_obj, dict):
+            raise UsageError("--traits must be a JSON object", path="traits")
+        cfg, _ = load_config(
+            document=document,
+            environment=environment,
+            api_url=os.getenv("FLAGSMITH_API_URL", "https://api.flagsmith.com"),
+            server_key=os.getenv("FLAGSMITH_SERVER_KEY"),
+        )
+        inv_file = load_invariants(invariants, cfg, environment_override=environment)
+        res = why_not(
+            cfg,
+            traits_obj,
+            identifier,
+            feature,
+            state,
+            declared_traits=inv_file.traits,
+            timeout_ms=SOLVER_TIMEOUT_MS,
+        )
+        if output_format.lower() == "json":
+            typer.echo(res.model_dump_json(by_alias=True, indent=2))
+        else:
+            typer.echo(render_whynot_text(res))
+        raise typer.Exit(EXIT_OK)
+    except FlagproofError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from exc
+
+
+@app.command("bisect")
+def bisect_cmd(
+    invariant: Annotated[str, typer.Option("--invariant", help="Invariant ID (e.g. I-002).")],
+    snapshots: Annotated[
+        Path,
+        typer.Option("--snapshots", help="Directory containing chronologically named snapshots."),
+    ] = Path(".flagproof/snapshots"),
+    invariants: Annotated[
+        Path,
+        typer.Option("--invariants", "-i", envvar="FLAGPROOF_INVARIANTS"),
+    ] = Path("flagproof.yaml"),
+    environment: Annotated[
+        str | None,
+        typer.Option("--environment", "-e", envvar="FLAGPROOF_ENVIRONMENT"),
+    ] = None,
+    output_format: Annotated[
+        str,
+        typer.Option("--format", help="Output format: text or json."),
+    ] = "text",
+) -> None:
+    """Binary-search snapshot history to locate the first commit introducing a violation."""
+    from flagproof.checks.culprit import bisect_snapshots
+    from flagproof.watch.snapshots import load_ordered_snapshots
+
+    try:
+        snaps = load_ordered_snapshots(snapshots)
+        if len(snaps) < 2:
+            raise UsageError(f"Need at least 2 snapshots in {snapshots}", path="snapshots")
+        inv_file = load_invariants(invariants, snaps[-1][1], environment_override=environment)
+        res = bisect_snapshots(snaps, inv_file, invariant, timeout_ms=SOLVER_TIMEOUT_MS)
+        if output_format.lower() == "json":
+            typer.echo(res.model_dump_json(indent=2))
+        else:
+            typer.echo(
+                f"flagproof bisect  {res.invariant_id}  checks={res.solver_checks}\n"
+                f"  good={res.good_label} -> first_bad={res.first_bad_label}\n"
+                f"  {res.culprit_summary}"
+            )
+        raise typer.Exit(EXIT_OK)
+    except FlagproofError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from exc
+
+
+@app.command("simplify")
+def simplify_cmd(
+    document: Annotated[
+        Path | None,
+        typer.Option("--document", "-d", envvar="FLAGPROOF_DOCUMENT"),
+    ] = None,
+    invariants: Annotated[
+        Path,
+        typer.Option("--invariants", "-i", envvar="FLAGPROOF_INVARIANTS"),
+    ] = Path("flagproof.yaml"),
+    environment: Annotated[
+        str | None,
+        typer.Option("--environment", "-e", envvar="FLAGPROOF_ENVIRONMENT"),
+    ] = None,
+    plan_out: Annotated[
+        Path | None,
+        typer.Option("--plan-out", help="Directory to write T0 fix plans for removable overrides."),
+    ] = None,
+    output_format: Annotated[
+        str,
+        typer.Option("--format", help="Output format: text or json."),
+    ] = "text",
+) -> None:
+    """Detect overrides whose removal is provably a no-op (tier T0) and write fix plans."""
+    from flagproof.checks.simplify import find_simplifications
+
+    try:
+        cfg, _ = load_config(
+            document=document,
+            environment=environment,
+            api_url=os.getenv("FLAGSMITH_API_URL", "https://api.flagsmith.com"),
+            server_key=os.getenv("FLAGSMITH_SERVER_KEY"),
+        )
+        inv_file = load_invariants(invariants, cfg, environment_override=environment)
+        rep = find_simplifications(
+            cfg, inv_file, plan_out_dir=plan_out, timeout_ms=SOLVER_TIMEOUT_MS
+        )
+        if output_format.lower() == "json":
+            typer.echo(rep.model_dump_json(by_alias=True, indent=2))
+        else:
+            lines = [
+                f"flagproof simplify  env={rep.environment}  "
+                f"tested={rep.overrides_tested}  removable={len(rep.removable)}"
+            ]
+            for item in rep.removable:
+                p_note = f" -> {item.plan_path}" if item.plan_path else ""
+                lines.append(
+                    f"  [T0] remove {item.feature}/{item.segment} (prio {item.priority}){p_note}"
+                )
+            lines.append(
+                f"  rules {rep.coverage.rules_supported}/{rep.coverage.rules_total} supported"
+            )
+            typer.echo("\n".join(lines))
+        raise typer.Exit(EXIT_VIOLATED if rep.removable else EXIT_OK)
+    except FlagproofError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from exc
+
+
+bundle_app = typer.Typer(
+    help="Generate or verify self-contained proof bundles (SMT2, cvc5 recheck, SARIF, badge).",
+    invoke_without_command=True,
+)
+app.add_typer(bundle_app, name="bundle")
+
+
+@bundle_app.callback()
+def bundle_default_cmd(
+    ctx: typer.Context,
+    document: Annotated[
+        Path | None,
+        typer.Option("--document", "-d", envvar="FLAGPROOF_DOCUMENT"),
+    ] = None,
+    invariants: Annotated[
+        Path,
+        typer.Option("--invariants", "-i", envvar="FLAGPROOF_INVARIANTS"),
+    ] = Path("flagproof.yaml"),
+    environment: Annotated[
+        str | None,
+        typer.Option("--environment", "-e", envvar="FLAGPROOF_ENVIRONMENT"),
+    ] = None,
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output bundle directory."),
+    ] = Path("out/bundle"),
+) -> None:
+    """Write a complete proof bundle (attestation, SMT2 queries, cvc5 recheck, SARIF, SVG badge)."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from flagproof.bundle.writer import write_bundle
+
+    try:
+        cfg, _ = load_config(
+            document=document,
+            environment=environment,
+            api_url=os.getenv("FLAGSMITH_API_URL", "https://api.flagsmith.com"),
+            server_key=os.getenv("FLAGSMITH_SERVER_KEY"),
+        )
+        inv_file = load_invariants(invariants, cfg, environment_override=environment)
+        att, doc, _ = write_bundle(
+            cfg,
+            inv_file,
+            out_dir=out,
+            invariants_path=invariants,
+            timeout_ms=SOLVER_TIMEOUT_MS,
+        )
+        typer.echo(
+            f"Bundle written to {out}  recheck={att.recheck_status}  verdicts={att.verdicts}"
+        )
+        if att.recheck_status == "mismatch":
+            raise typer.Exit(EXIT_UNKNOWN)
+        raise typer.Exit(exit_code_for(doc))
+    except FlagproofError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from exc
+
+
+@bundle_app.command("verify")
+def bundle_verify_cmd(
+    bundle_dir: Annotated[Path, typer.Argument(help="Bundle directory to hash-check and recheck.")],
+) -> None:
+    """Offline verify query hashes and re-run cvc5 against a saved proof bundle."""
+    from flagproof.bundle.writer import verify_bundle
+
+    try:
+        res = verify_bundle(bundle_dir)
+        typer.echo(
+            f"Bundle verified ({res['queries_verified']} queries, cvc5={res['cvc5_checked']})"
+        )
+        raise typer.Exit(EXIT_OK)
     except FlagproofError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(exc.exit_code) from exc
