@@ -22,7 +22,12 @@ gate-product:
 	uv run pytest tests/e2e -q -k "not watcher"
 
 gate-freeze:
-	@echo "not implemented yet (phase 9)" && exit 1
+	uv run ruff format --check src tests scripts
+	uv run ruff check .
+	uv run mypy --strict src/flagproof/solver src/flagproof/config
+	uv run pytest tests/unit tests/e2e tests/parity tests/agents tests/perf -q
+	HYPOTHESIS_PROFILE=gate uv run pytest tests/property -q
+	uv run python scripts/mutation_check.py
 
 lint:
 	uv run ruff check .
