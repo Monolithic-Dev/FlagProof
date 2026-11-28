@@ -12,7 +12,7 @@ from typing import Literal, cast
 import z3
 from pydantic import BaseModel
 
-from flagproof.config.model import Condition, ConfigModel, Rule
+from flagproof.config.model import Condition, ConfigModel, Rule, parse_in_items
 from flagproof.errors import UsageError
 
 _SORT_SEQ = count(1)
@@ -212,18 +212,7 @@ def _collect_string_constants(
     return {name: sorted(vals) for name, vals in consts.items()}
 
 
-def _parse_in_items(raw_value: str) -> list[str]:
-    """Parse Flagsmith IN value (JSON list or comma-separated) identically to flag_engine."""
-    import json
-
-    if raw_value.startswith("["):
-        try:
-            parsed = json.loads(raw_value)
-            if isinstance(parsed, list):
-                return [v if type(v) is str else str(v) for v in parsed]
-        except ValueError:
-            pass
-    return raw_value.split(",")
+_parse_in_items = parse_in_items
 
 
 @dataclass
