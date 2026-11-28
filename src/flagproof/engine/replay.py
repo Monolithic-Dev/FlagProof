@@ -306,9 +306,9 @@ def _match_condition_concrete(
         return False
 
     if cond_op == "IN":
-        from flagproof.solver.domains import _parse_in_items
+        from flagproof.config.model import parse_in_items
 
-        items = _parse_in_items(raw_val)
+        items = parse_in_items(raw_val)
         if isinstance(tval, bool):
             return False
         return str(tval) in items

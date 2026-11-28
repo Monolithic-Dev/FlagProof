@@ -461,3 +461,15 @@ def from_environment_document(
         segments=segments,
         raw=doc,
     )
+
+
+def parse_in_items(raw_value: str) -> list[str]:
+    """Parse Flagsmith IN condition value (JSON list or comma-separated)."""
+    if raw_value.startswith("["):
+        try:
+            parsed = json.loads(raw_value)
+            if isinstance(parsed, list):
+                return [v if type(v) is str else str(v) for v in parsed]
+        except ValueError:
+            pass
+    return raw_value.split(",")
