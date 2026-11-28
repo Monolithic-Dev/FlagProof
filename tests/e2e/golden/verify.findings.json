@@ -55,7 +55,8 @@
         "roster_matches": [
           0,
           10
-        ]
+        ],
+        "roster_weighted_share": 0.0
       },
       "explanation": null,
       "coverage": {

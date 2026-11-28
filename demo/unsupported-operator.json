@@ -55,7 +55,7 @@
                   "id": 4,
                   "key": null
                 },
-                "percentage_allocation": 100.0,
+                "percentage_allocation": 0.0,
                 "id": 8,
                 "mv_fs_value_uuid": "71d594b1-9849-489e-83db-87d4bd6d5a44"
               }
@@ -118,19 +118,6 @@
             },
             "featurestate_uuid": "44bd0a24-c421-4d71-a6f7-39528a0a5d59",
             "feature_state_value": null,
-            "multivariate_feature_state_values": []
-          },
-          {
-            "feature": {
-              "id": 5,
-              "name": "new_pricing",
-              "type": "MULTIVARIATE"
-            },
-            "enabled": true,
-            "feature_segment": {
-              "priority": 0
-            },
-            "feature_state_value": "control",
             "multivariate_feature_state_values": []
           }
         ]

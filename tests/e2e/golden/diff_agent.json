@@ -43,7 +43,8 @@
             "value": "B"
           }
         },
-        "roster_matches": null
+        "roster_matches": null,
+        "roster_weighted_share": null
       },
       "explanation": null,
       "coverage": {

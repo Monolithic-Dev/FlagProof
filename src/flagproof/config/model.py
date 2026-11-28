@@ -326,7 +326,9 @@ def from_environment_document(
     if RAW["feature_states"] not in doc or not isinstance(doc[RAW["feature_states"]], list):
         raise FetchError(f"document missing {RAW['feature_states']}")
 
-    env_name = environment_name or str(doc.get(RAW["env_name"]) or "default")
+    env_name = environment_name or str(
+        doc.get(RAW["env_name"]) or doc.get(RAW["env_api_key"]) or "default"
+    )
     api_key = str(doc.get(RAW["env_api_key"]) or "")
     canonical = json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     config_sha = _sha256_text(canonical)
