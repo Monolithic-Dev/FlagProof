@@ -13,9 +13,11 @@ from typing import Any
 from pydantic import ValidationError
 
 from flagproof.actions.model import Change
+from flagproof.agents.fixer import fix as agent_fix
+from flagproof.agents.llm import LLMInvalidOutput, LLMUnavailable
+from flagproof.agents.policy_writer import propose as agent_propose
 from flagproof.audit import append_audit
 from flagproof.checks.diff import diff_change
-from flagproof.checks.fixprove import generate_fixes
 from flagproof.checks.verify import verify
 from flagproof.config.loader import load_config
 from flagproof.config.model import ConfigModel
@@ -77,6 +79,10 @@ def _invariants_path() -> Path:
 
 
 def _snake_case_error(exc: Exception) -> str:
+    if isinstance(exc, LLMUnavailable):
+        return "llm_unavailable"
+    if isinstance(exc, LLMInvalidOutput):
+        return "llm_invalid_output"
     name = type(exc).__name__.removesuffix("Error") or "flagproof"
     snake = re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
     return f"{snake}_error" if not snake.endswith("_error") else snake
@@ -316,7 +322,9 @@ def flagproof_suggest_fix(
 
             target_cfg = apply_actions(cfg, parsed_change.actions)
 
-        fix_res = generate_fixes(target_cfg, inv_file, target, timeout_ms=SOLVER_TIMEOUT_MS)
+        fix_res = agent_fix(
+            target_cfg, inv_file, target, use_llm=True, timeout_ms=SOLVER_TIMEOUT_MS
+        )
         cands: list[dict[str, Any]] = []
         for c in [*fix_res.accepted, *fix_res.rejected]:
             entry: dict[str, Any] = {
@@ -325,6 +333,7 @@ def flagproof_suggest_fix(
                 "actions": [a.model_dump(mode="json") for a in c.actions],
                 "proof": c.proof.model_dump(mode="json") if c.proof else None,
                 "keeps": c.keeps,
+                "explanation": c.rationale,
                 "rejected_by": c.rejected_by.model_dump(mode="json") if c.rejected_by else None,
             }
             cands.append(entry)
@@ -348,21 +357,30 @@ def flagproof_suggest_fix(
 
 
 def flagproof_propose_invariant(text: str) -> dict[str, Any]:
-    """Translate plain-language rule into a draft invariant (implemented in phase 7)."""
-    del text
-    append_audit(
-        actor="mcp",
-        command="flagproof_propose_invariant",
-        environment=os.getenv("FLAGPROOF_ENVIRONMENT", "demo"),
-        config_sha256="",
-        result="llm_unavailable",
-        finding_ids=[],
-        exit_code=0,
-        write=False,
-    )
-    return {
-        "error": {
-            "code": "llm_unavailable",
-            "message": "Policy Writer is implemented in phase 7 or requires ANTHROPIC_API_KEY.",
+    """Translate plain-language rule into a validated draft proposal in proposals/."""
+    try:
+        cfg, sha, inv_file = _load_ctx()
+        prop = agent_propose(text, cfg, inv_file, timeout_ms=SOLVER_TIMEOUT_MS)
+        append_audit(
+            actor="mcp",
+            command="flagproof_propose_invariant",
+            environment=cfg.environment,
+            config_sha256=sha,
+            result=prop.status,
+            finding_ids=[],
+            exit_code=0,
+            write=False,
+        )
+        if prop.status == "cannot_express":
+            return {"status": "cannot_express", "reason": prop.reason}
+        return {
+            "draft_path": str(prop.draft_path) if prop.draft_path else None,
+            "draft": prop.invariant.model_dump(mode="json", by_alias=True)
+            if prop.invariant
+            else None,
+            "validation": "ok",
+            "dry_check_verdict": prop.dry_check_verdict.value if prop.dry_check_verdict else None,
+            "note": "Draft only. A human must add this to flagproof.yaml in a pull request.",
         }
-    }
+    except Exception as exc:  # noqa: BLE001
+        return _error_payload(exc)

@@ -202,6 +202,12 @@ def verify_cmd(
         Path | None,
         typer.Option("--roster", help="JSON list of user trait maps for roster match count."),
     ] = None,
+    explain: Annotated[
+        bool,
+        typer.Option(
+            "--explain", help="Populate Finding.explanation via Explainer agent/template."
+        ),
+    ] = False,
     document: Annotated[
         Path | None,
         typer.Option("--document", help="Local environment document JSON path."),
@@ -295,6 +301,16 @@ def verify_cmd(
                     f,
                     timeout_ms=opts.timeout_ms,
                 )
+                if explain:
+                    from flagproof.agents.explainer import explain_finding
+
+                    f.explanation = explain_finding(
+                        config,
+                        inv_file,
+                        f,
+                        use_llm=not opts.no_llm,
+                        verbose=opts.verbose,
+                    )
 
         (opts.out / "findings.json").write_text(
             findings_doc.model_dump_json(by_alias=True, indent=2) + "\n",
@@ -711,12 +727,16 @@ def fix_cmd(
         if target is None:
             raise UsageError(f"Unknown finding ID {finding!r}", path="finding")
 
-        fix_res = generate_fixes(
+        from flagproof.agents.fixer import fix as agent_fix
+
+        fix_res = agent_fix(
             config,
             inv_file,
             target,
             max_candidates=max_candidates,
+            use_llm=not opts.no_llm,
             timeout_ms=opts.timeout_ms,
+            verbose=opts.verbose,
         )
         written: list[tuple[str, str]] = []
         for idx, cand in enumerate(fix_res.accepted, start=1):
@@ -914,10 +934,106 @@ def parity_cmd(
 
 
 @app.command("propose-invariant")
-def propose_invariant_stub() -> None:
-    """Implemented in phase 7."""
-    typer.echo("implemented in phase 7", err=True)
-    raise typer.Exit(EXIT_USAGE_ERROR)
+def propose_invariant_cmd(
+    ctx: typer.Context,
+    text: Annotated[
+        str,
+        typer.Argument(help="Plain-language rule to translate into a draft invariant."),
+    ],
+    proposals_dir: Annotated[
+        Path,
+        typer.Option("--proposals-dir", help="Directory for draft proposal files."),
+    ] = Path("proposals"),
+    document: Annotated[
+        Path | None,
+        typer.Option("--document", help="Local environment document JSON path."),
+    ] = None,
+    invariants: Annotated[
+        Path | None,
+        typer.Option("--invariants", help="Path to flagproof.yaml."),
+    ] = None,
+    fmt: Annotated[
+        str | None,
+        typer.Option("--format", help="Output format: text or json."),
+    ] = None,
+    timeout_ms: Annotated[
+        int | None,
+        typer.Option("--timeout-ms", help="Per-query solver timeout in milliseconds."),
+    ] = None,
+    environment: Annotated[
+        str | None,
+        typer.Option("--environment", help="Flagsmith environment name override."),
+    ] = None,
+) -> None:
+    """Translate a plain-language rule into a validated draft YAML under proposals/."""
+    opts, output_fmt, _ = _resolve_opts(
+        ctx,
+        document=document,
+        invariants=invariants,
+        fmt=fmt,
+        timeout_ms=timeout_ms,
+        environment=environment,
+    )
+    try:
+        config, sha = load_config(
+            document=opts.document,
+            environment=opts.environment,
+            api_url=os.getenv("FLAGSMITH_API_URL", "https://api.flagsmith.com"),
+            server_key=os.getenv("FLAGSMITH_SERVER_KEY"),
+        )
+        inv_file = load_invariants(
+            opts.invariants,
+            config,
+            environment_override=opts.environment,
+        )
+        from flagproof.agents.policy_writer import propose as agent_propose
+
+        prop = agent_propose(
+            text,
+            config,
+            inv_file,
+            proposals_dir=proposals_dir,
+            timeout_ms=opts.timeout_ms,
+            verbose=opts.verbose,
+        )
+        append_audit(
+            actor="cli",
+            command="propose-invariant",
+            environment=config.environment,
+            config_sha256=sha,
+            result=prop.status,
+            finding_ids=[],
+            exit_code=EXIT_OK,
+            write=False,
+        )
+        if output_fmt == "json":
+            payload = {
+                "status": prop.status,
+                "draft_path": str(prop.draft_path) if prop.draft_path else None,
+                "invariant": prop.invariant.model_dump(mode="json", by_alias=True)
+                if prop.invariant
+                else None,
+                "validation": "ok" if prop.status == "ok" else "cannot_express",
+                "dry_check_verdict": prop.dry_check_verdict.value
+                if prop.dry_check_verdict
+                else None,
+                "reason": prop.reason,
+            }
+            typer.echo(json.dumps(payload, indent=2))
+        else:
+            if prop.status == "cannot_express":
+                typer.echo(f"cannot_express: {prop.reason}")
+            else:
+                verdict_str = prop.dry_check_verdict.value if prop.dry_check_verdict else "UNKNOWN"
+                typer.echo(f"Draft written: {prop.draft_path}")
+                typer.echo(f"Validation: ok  |  Dry-check: {verdict_str}")
+                typer.echo(
+                    "Note: Draft only. A human must copy it to flagproof.yaml in a pull request."
+                )
+        raise typer.Exit(EXIT_OK)
+    except FlagproofError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from exc
 
 
 @app.command("watch")
