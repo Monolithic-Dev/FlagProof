@@ -1,0 +1,21 @@
+{
+  "environment": "demo",
+  "actions": [
+    {
+      "kind": "set_condition_value",
+      "segment": "beta_pro",
+      "operator": "PERCENTAGE_SPLIT",
+      "value": "50"
+    },
+    {
+      "kind": "set_segment_override",
+      "feature": "new_pricing",
+      "segment": "eu_legacy_retired",
+      "serve": {
+        "enabled": true,
+        "value": "control"
+      },
+      "priority": "top"
+    }
+  ]
+}
