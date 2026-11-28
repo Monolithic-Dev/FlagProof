@@ -1,0 +1,13 @@
+version: 1
+environment: ex-02
+traits:
+  plan: {type: string}
+  seats: {type: int}
+invariants:
+  - id: I-001
+    description: "Free plan users must never receive discount_20."
+    severity: critical
+    never:
+      all:
+        - {user: {plan: {equals: free}}}
+        - {feature: discount_20, enabled: true}

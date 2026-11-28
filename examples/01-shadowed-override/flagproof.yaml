@@ -1,0 +1,14 @@
+version: 1
+environment: ex-01
+traits:
+  region: {type: string}
+  plan: {type: string}
+invariants:
+  - id: I-001
+    description: "EU pro users must never get pro_badge=true."
+    severity: high
+    never:
+      all:
+        - {user: {region: {equals: EU}}}
+        - {user: {plan: {equals: pro}}}
+        - {feature: pro_badge, enabled: true}
