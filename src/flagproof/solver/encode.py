@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from itertools import count
 from typing import Any, cast
@@ -35,6 +36,14 @@ _FEAT_ENUM_CACHE: dict[tuple[int, int], tuple[z3.SortRef, list[z3.ExprRef]]] = {
 
 def _is_semver_value(raw: str) -> bool:
     return raw.endswith(":semver")
+
+
+_SEMVER_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+
+
+def _parse_semver(raw: str) -> tuple[int, int, int] | None:
+    match = _SEMVER_RE.fullmatch(raw.removesuffix(":semver"))
+    return tuple(int(part) for part in match.groups()) if match else None
 
 
 def _val_key(v: str | int | bool | None) -> tuple[str, str | int | bool | None]:
@@ -138,13 +147,42 @@ class Encoding:
             else:
                 return self._unsupported_var(cond, segment_id, segment_name, "jsonpath_property")
 
-        if _is_semver_value(cond.value) and op in ({"EQUAL", "NOT_EQUAL"} | _COMPARISON_OPS):
-            return self._unsupported_var(cond, segment_id, segment_name, "semver_unsupported")
-
         self.domains.ensure_trait(prop)
         spec = self.domains.trait_specs[prop]
         isset_var = self.domains.isset[prop]
         val_var = self.domains.val[prop]
+
+        if _is_semver_value(cond.value) and op in ({"EQUAL", "NOT_EQUAL"} | _COMPARISON_OPS):
+            if spec.type != "string" or spec.allowed_values is None:
+                return self._unsupported_var(
+                    cond, segment_id, segment_name, "closed_semver_domain_required"
+                )
+            target = _parse_semver(cond.value)
+            parsed_values = {
+                literal: _parse_semver(literal) for literal in spec.allowed_values
+            }
+            if target is None or any(value is None for value in parsed_values.values()):
+                return self._unsupported_var(cond, segment_id, segment_name, "invalid_semver")
+            self.tracker.record_supported(cond)
+            matches = []
+            for literal, parsed in parsed_values.items():
+                assert parsed is not None
+                is_match = {
+                    "EQUAL": parsed == target,
+                    "NOT_EQUAL": parsed != target,
+                    "GREATER_THAN": parsed > target,
+                    "GREATER_THAN_INCLUSIVE": parsed >= target,
+                    "LESS_THAN": parsed < target,
+                    "LESS_THAN_INCLUSIVE": parsed <= target,
+                }[op]
+                if is_match:
+                    matches.append(val_var == self.domains.string_const(prop, literal))
+            body = (
+                cast(z3.BoolRef, z3.Or(*matches))
+                if matches
+                else cast(z3.BoolRef, z3.BoolVal(False))
+            )
+            return cast(z3.BoolRef, z3.And(isset_var, body))
 
         if op == "IS_SET":
             self.tracker.record_supported(cond)

@@ -443,6 +443,43 @@ def test_contains_open_domain_is_unknown() -> None:
     assert enc.coverage().unsupported[0].reason == "closed_string_domain_required"
 
 
+def test_semver_comparison_is_exact_for_closed_domains() -> None:
+    cfg, _ = _single_rule_config(
+        [
+            Condition(
+                id="1.0.0",
+                operator="GREATER_THAN",
+                property="app_version",
+                value="2.0.0:semver",
+            )
+        ]
+    )
+    declared = {
+        "app_version": TraitSpec(
+            name="app_version", type="string", allowed_values=["1.9.0", "2.0.0", "2.1.0"]
+        )
+    }
+    domains = Domains.from_config(cfg, declared=declared)
+    enc = encode_config(cfg, domains=domains)
+    assert enc.coverage().unsupported == []
+    assert enc.coverage().rules_supported == 1
+
+
+def test_semver_open_or_invalid_domain_is_unknown() -> None:
+    cfg, _ = _single_rule_config(
+        [
+            Condition(
+                id="1.0.0",
+                operator="GREATER_THAN",
+                property="app_version",
+                value="2.0.0:semver",
+            )
+        ]
+    )
+    enc = encode_config(cfg)
+    assert enc.coverage().unsupported[0].reason == "closed_semver_domain_required"
+
+
 def test_coverage_counts_demo_14_of_14() -> None:
     cfg, _ = load_config(document=DEMO_DIR / "environment-document.json")
     enc = encode_config(cfg)
