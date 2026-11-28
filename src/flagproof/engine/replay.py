@@ -24,6 +24,17 @@ class ConfirmResult:
     served: dict[str, ServeState]
 
 
+@dataclass
+class DecidedByEntry:
+    """Served feature outcome plus the rule/override that decided it."""
+
+    enabled: bool
+    value: str | int | bool | None
+    decided_by: str
+    segment: str | None = None
+    priority: int | None = None
+
+
 def _raw_rules_to_engine(rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for r in rules:
@@ -264,3 +275,199 @@ def confirm_violation(
         return ConfirmResult(confirmed=False, served=served)
 
     return ConfirmResult(confirmed=True, served=served)
+
+
+def _match_condition_concrete(
+    cond_op: str,
+    prop: str | None,
+    raw_val: str,
+    traits: dict[str, Any],
+    ik: str,
+    bucket_key: int | str,
+) -> bool:
+    from flagproof.config.hashing import percentage_bucket
+
+    if cond_op == "PERCENTAGE_SPLIT":
+        try:
+            threshold = float(raw_val)
+        except ValueError:
+            return False
+        return percentage_bucket(bucket_key, ik) <= threshold
+
+    if not prop:
+        return False
+
+    tval = traits.get(prop)
+    if cond_op == "IS_SET":
+        return tval is not None
+    if cond_op == "IS_NOT_SET":
+        return tval is None
+    if tval is None:
+        return False
+
+    if cond_op == "IN":
+        from flagproof.solver.domains import _parse_in_items
+
+        items = _parse_in_items(raw_val)
+        if isinstance(tval, bool):
+            return False
+        return str(tval) in items
+
+    if cond_op == "MODULO":
+        if isinstance(tval, bool) or not isinstance(tval, int) or "|" not in raw_val:
+            return False
+        d_raw, r_raw = raw_val.split("|", 1)
+        try:
+            divisor, rem = int(float(d_raw)), int(float(r_raw))
+        except ValueError:
+            return False
+        if divisor == 0:
+            return False
+        return (tval % divisor) == rem
+
+    if cond_op in ("GREATER_THAN", "GREATER_THAN_INCLUSIVE", "LESS_THAN", "LESS_THAN_INCLUSIVE"):
+        if isinstance(tval, bool) or not isinstance(tval, (int, float)):
+            return False
+        try:
+            rhs = float(raw_val)
+        except ValueError:
+            return False
+        lhs = float(tval)
+        if cond_op == "GREATER_THAN":
+            return lhs > rhs
+        if cond_op == "GREATER_THAN_INCLUSIVE":
+            return lhs >= rhs
+        if cond_op == "LESS_THAN":
+            return lhs < rhs
+        return lhs <= rhs
+
+    if isinstance(tval, bool):
+        low = raw_val.strip().lower()
+        if low not in ("true", "false"):
+            return False
+        target_b = low == "true"
+        return (tval == target_b) if cond_op == "EQUAL" else (tval != target_b)
+
+    if isinstance(tval, int):
+        try:
+            target_i = int(raw_val.strip())
+        except ValueError:
+            return False
+        return (tval == target_i) if cond_op == "EQUAL" else (tval != target_i)
+
+    if isinstance(tval, float):
+        try:
+            target_f = float(raw_val.strip())
+        except ValueError:
+            return False
+        return (tval == target_f) if cond_op == "EQUAL" else (tval != target_f)
+
+    if cond_op == "EQUAL":
+        return str(tval) == raw_val
+    if cond_op == "NOT_EQUAL":
+        return str(tval) != raw_val
+    return False
+
+
+def _match_rule_concrete(
+    rule: Any,
+    traits: dict[str, Any],
+    ik: str,
+    seg_id: int,
+) -> bool:
+    cond_results = [
+        _match_condition_concrete(c.operator, c.property, c.value, traits, ik, seg_id)
+        for c in rule.conditions
+    ]
+    child_results = [_match_rule_concrete(child, traits, ik, seg_id) for child in rule.rules]
+
+    if rule.type == "ALL":
+        conds_ok = all(cond_results) if cond_results else True
+        rules_ok = all(child_results) if child_results else True
+        return conds_ok and rules_ok
+    if rule.type == "ANY":
+        conds_ok = any(cond_results) if cond_results else True
+        rules_ok = any(child_results) if child_results else True
+        return conds_ok and rules_ok
+    # NONE
+    conds_ok = (not any(cond_results)) if cond_results else True
+    rules_ok = (not any(child_results)) if child_results else True
+    return conds_ok and rules_ok
+
+
+def _resolve_feature_value_concrete(
+    fv: Any,
+    ik: str,
+    bucket_key: int | str,
+) -> ServeState:
+    from flagproof.config.hashing import percentage_bucket
+
+    if not fv.allocations:
+        return ServeState(enabled=fv.enabled, value=fv.value)
+    active = [(var, pct) for var, pct in fv.allocations.items() if pct > 0.0]
+    if not active:
+        return ServeState(enabled=fv.enabled, value=fv.value)
+    if len(active) == 1 and active[0][1] >= 100.0 - 1e-9:
+        return ServeState(enabled=fv.enabled, value=active[0][0])
+
+    b = percentage_bucket(bucket_key, ik)
+    start = 0.0
+    for variant, pct in active:
+        end = start + pct
+        if start <= b < end:
+            return ServeState(enabled=fv.enabled, value=variant)
+        start = end
+    return ServeState(enabled=fv.enabled, value=fv.value)
+
+
+def explain_decided_by(
+    config: ConfigModel,
+    witness_or_traits: Witness | dict[str, Any],
+    identifier: str | None = None,
+) -> dict[str, DecidedByEntry]:
+    """Evaluate per-feature outcome and which segment override or default decided it."""
+    from flagproof.config.hashing import DEMO_ENVIRONMENT_KEY, identity_key
+
+    if isinstance(witness_or_traits, Witness):
+        traits = dict(witness_or_traits.traits)
+        ident = identifier or witness_or_traits.identifier or "fp-witness-000001"
+    else:
+        traits = dict(witness_or_traits)
+        ident = identifier or "fp-explain-000001"
+
+    raw_api_key: Any = config.raw.get("api_key") if config.raw else None
+    env_key = str(raw_api_key) if raw_api_key else DEMO_ENVIRONMENT_KEY
+    if env_key == "REDACTED_ENV_KEY":
+        env_key = DEMO_ENVIRONMENT_KEY
+    ik = identity_key(env_key, ident)
+
+    out: dict[str, DecidedByEntry] = {}
+    for fname in sorted(config.features):
+        feat = config.features[fname]
+        decided: DecidedByEntry | None = None
+        for ov in feat.overrides:
+            seg = config.segments.get(ov.segment_id)
+            if seg is None:
+                continue
+            if all(_match_rule_concrete(r, traits, ik, seg.id) for r in seg.rules):
+                ov_key: int | str = ov.state_id if ov.state_id is not None else feat.state_id
+                served = _resolve_feature_value_concrete(ov.state, ik, ov_key)
+                decided = DecidedByEntry(
+                    enabled=served.enabled,
+                    value=served.value,
+                    decided_by=f"segment_override:{seg.name} (priority {ov.priority})",
+                    segment=seg.name,
+                    priority=ov.priority,
+                )
+                break
+        if decided is None:
+            served = _resolve_feature_value_concrete(feat.default, ik, feat.state_id)
+            decided = DecidedByEntry(
+                enabled=served.enabled,
+                value=served.value,
+                decided_by="environment_default",
+                segment=None,
+                priority=None,
+            )
+        out[fname] = decided
+    return out
