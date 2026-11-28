@@ -28,3 +28,7 @@ jobs:
         run: uv run mypy --strict src/flagproof/solver src/flagproof/config
       - name: Run tests
         run: uv run pytest -q -x
+      - name: Dogfood offline demo verification
+        run: |
+          uv run flagproof verify --document demo/environment-document.json --invariants flagproof.yaml --out out --no-llm --roster demo/roster.json; test $? -eq 1
+          uv run flagproof verify --document demo/unsupported-operator.json --invariants flagproof.yaml --no-llm; test $? -eq 2
