@@ -10,8 +10,12 @@ from typer.testing import CliRunner
 from flagproof.actions.model import Change
 from flagproof.cli import app
 from flagproof.mcp.tools import (
+    flagproof_ask,
+    flagproof_collide,
     flagproof_explain_user,
     flagproof_list_invariants,
+    flagproof_preflight_experiment,
+    flagproof_ramp_check,
     flagproof_suggest_fix,
     flagproof_verify_change,
 )
@@ -88,15 +92,41 @@ def test_read_commands_never_touch_admin_key(tmp_path: Path, monkeypatch: object
         )
         assert canary not in res_p.output
 
-    # Verify MCP tools also never expose canary
+    # Verify MCP tools and Interlock also never expose canary
     chg = json.loads(AGENT_CHG.read_text(encoding="utf-8"))
     for payload in (
         flagproof_list_invariants(include_status=True),
         flagproof_verify_change(Change.model_validate(chg).model_dump()),
         flagproof_explain_user({"region": "EU", "plan": "pro"}),
         flagproof_suggest_fix(finding_id="F-0001"),
+        flagproof_ask(question="Can an EU free user ever get bulk_discount?"),
+        flagproof_ramp_check(segment="beta_pro", from_pct=30.0, to_pct=100.0),
+        flagproof_preflight_experiment(
+            {"experiment": "e1", "feature": "checkout_cta", "arms": {"default": 50, "upgrade": 50}}
+        ),
+        flagproof_collide([chg, chg]),
     ):
         assert canary not in json.dumps(payload)
+
+    from flagproof.interlock.hook import run_hook_stdin
+
+    _, i_out, i_err = run_hook_stdin(
+        json.dumps(
+            {
+                "tool_name": "mcp__flagsmith__set_condition_value",
+                "tool_input": {
+                    "segment": "beta_pro",
+                    "operator": "PERCENTAGE_SPLIT",
+                    "value": "50",
+                },
+            }
+        ),
+        document=DEMO_DOC,
+        invariants_path=DEMO_INV,
+        pending_path=tmp_path / "p.jsonl",
+        audit_path=tmp_path / "a.jsonl",
+    )
+    assert canary not in i_out and canary not in i_err
 
     for fname in ("findings.json", "report.html", "lint.json", "diff.json"):
         fp = out_dir / fname

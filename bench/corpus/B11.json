@@ -1,0 +1,10 @@
+{
+  "environment": "demo",
+  "actions": [
+    {
+      "kind": "remove_segment_override",
+      "feature": "recs_v2",
+      "segment": "eu_legacy_retired"
+    }
+  ]
+}

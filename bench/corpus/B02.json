@@ -1,0 +1,11 @@
+{
+  "environment": "demo",
+  "actions": [
+    {
+      "kind": "set_condition_value",
+      "segment": "beta_pro",
+      "operator": "PERCENTAGE_SPLIT",
+      "value": "100"
+    }
+  ]
+}

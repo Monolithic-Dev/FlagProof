@@ -1,0 +1,15 @@
+{
+  "environment": "demo",
+  "actions": [
+    {
+      "kind": "set_segment_override",
+      "feature": "checkout_cta",
+      "segment": "employee",
+      "serve": {
+        "enabled": true,
+        "value": "urgency"
+      },
+      "priority": "top"
+    }
+  ]
+}

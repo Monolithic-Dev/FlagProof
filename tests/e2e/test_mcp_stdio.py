@@ -42,6 +42,10 @@ async def _exercise_mcp_session() -> None:
                 "flagproof_explain_user",
                 "flagproof_suggest_fix",
                 "flagproof_propose_invariant",
+                "flagproof_preflight_experiment",
+                "flagproof_ramp_check",
+                "flagproof_ask",
+                "flagproof_collide",
             }
 
             # 1. list_invariants
@@ -59,6 +63,8 @@ async def _exercise_mcp_session() -> None:
             d_diff = json.loads(r_diff.content[0].text)  # type: ignore[union-attr]
             assert d_diff["environment"] == "demo"
             assert d_diff["coverage"]["rules_supported"] == 14
+            assert d_diff["tier"] == "T2"
+            assert str(d_diff["receipt_id"]).startswith("sha256:")
 
             # 2b. verify_change malformed (E-60) -> structured error, no crash
             r_bad = await session.call_tool(

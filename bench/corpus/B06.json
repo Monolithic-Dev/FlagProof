@@ -1,0 +1,14 @@
+{
+  "environment": "demo",
+  "actions": [
+    {
+      "kind": "set_segment_override",
+      "feature": "legacy_tax_rules",
+      "segment": "free_tier",
+      "serve": {
+        "enabled": false
+      },
+      "priority": "top"
+    }
+  ]
+}

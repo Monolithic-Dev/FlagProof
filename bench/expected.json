@@ -1,0 +1,98 @@
+[
+  {
+    "id": "B01",
+    "description": "Ramp beta_pro 30->50",
+    "verdict": "PROVED",
+    "tier": "T2"
+  },
+  {
+    "id": "B02",
+    "description": "Ramp beta_pro 30->100",
+    "verdict": "PROVED",
+    "tier": "T2"
+  },
+  {
+    "id": "B03",
+    "description": "new_pricing: kr_beta -> B (top)",
+    "verdict": "PROVED",
+    "tier": "T2"
+  },
+  {
+    "id": "B04",
+    "description": "new_pricing: mobile_modern -> B (top)",
+    "verdict": "VIOLATED",
+    "tier": "T3"
+  },
+  {
+    "id": "B05",
+    "description": "new_pricing: mobile_modern -> B (bottom)",
+    "verdict": "PROVED",
+    "tier": "T2"
+  },
+  {
+    "id": "B06",
+    "description": "legacy_tax_rules: free_tier -> off (top)",
+    "verdict": "PROVED",
+    "tier": "T2"
+  },
+  {
+    "id": "B07",
+    "description": "legacy_tax_rules: default -> off",
+    "verdict": "VIOLATED",
+    "tier": "T3"
+  },
+  {
+    "id": "B08",
+    "description": "bulk_discount: new_signups -> priority 1",
+    "verdict": "VIOLATED",
+    "tier": "T3"
+  },
+  {
+    "id": "B09",
+    "description": "bulk_discount: remove eu_users override",
+    "verdict": "VIOLATED",
+    "tier": "T3"
+  },
+  {
+    "id": "B10",
+    "description": "bulk_discount: default -> on",
+    "verdict": "PROVED",
+    "tier": "T2"
+  },
+  {
+    "id": "B11",
+    "description": "recs_v2: remove shadowed eu_legacy_retired",
+    "verdict": "PROVED",
+    "tier": "T0"
+  },
+  {
+    "id": "B12",
+    "description": "recs_v2: employee -> off (top)",
+    "verdict": "PROVED",
+    "tier": "T1"
+  },
+  {
+    "id": "B13",
+    "description": "checkout_cta: employee -> urgency (top)",
+    "verdict": "VIOLATED",
+    "tier": "T3"
+  },
+  {
+    "id": "B14",
+    "description": "new_pricing: add region != EU to beta_pro",
+    "verdict": "VIOLATED",
+    "tier": "T3"
+  },
+  {
+    "id": "B15",
+    "description": "new_pricing: remove beta_pro override",
+    "verdict": "VIOLATED",
+    "tier": "T3"
+  },
+  {
+    "id": "B16",
+    "description": "recs_v2: kr_beta -> on (top, already on)",
+    "verdict": "PROVED",
+    "tier": "T0"
+  }
+]

@@ -449,3 +449,86 @@ def flagproof_ramp_check(
         return out
     except Exception as exc:  # noqa: BLE001
         return _error_payload(exc)
+
+
+def flagproof_ask(
+    question: str | None = None,
+    query: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Answer a question or typed Query IR using solver + Flagsmith engine (read-only)."""
+    try:
+        from pydantic import TypeAdapter
+
+        from flagproof.ask.execute import execute_query
+        from flagproof.ask.ir import Query
+        from flagproof.ask.planner import plan_question
+
+        cfg, sha, inv_file = _load_ctx()
+        if query is not None:
+            q_ir = TypeAdapter(Query).validate_python(query)
+        elif question is not None:
+            q_ir = plan_question(question, cfg, inv_file)
+        else:
+            raise UsageError("Provide either 'question' or 'query'.", path="question")
+
+        ans = execute_query(q_ir, cfg, inv_file, timeout_ms=SOLVER_TIMEOUT_MS)
+        out, truncated = _truncate_value(ans.model_dump(mode="json", by_alias=True))
+        if truncated:
+            out["truncated"] = True
+        append_audit(
+            actor="mcp",
+            command="flagproof_ask",
+            environment=cfg.environment,
+            config_sha256=sha,
+            result=ans.verdict.value,
+            finding_ids=[],
+            exit_code=0,
+            write=False,
+        )
+        return out
+    except Exception as exc:  # noqa: BLE001
+        return _error_payload(exc)
+
+
+def flagproof_collide(
+    changes: list[dict[str, Any]],
+    max_orders: int = 24,
+) -> dict[str, Any]:
+    """Compose multiple change objects across orders and check joint violations/order dependence."""
+    try:
+        from flagproof.checks.collide import collide_changes
+
+        cfg, sha, inv_file = _load_ctx()
+        parsed: list[Change] = []
+        for idx, chg in enumerate(changes):
+            try:
+                parsed.append(Change.model_validate(chg))
+            except ValidationError as exc:
+                err0 = exc.errors()[0]
+                loc = ".".join(str(x) for x in err0.get("loc") or ())
+                return {
+                    "error": {
+                        "code": "invalid_change",
+                        "message": str(err0["msg"]),
+                        "path": f"changes[{idx}].{loc}",
+                    }
+                }
+        res = collide_changes(
+            cfg, inv_file, parsed, max_orders=max_orders, timeout_ms=SOLVER_TIMEOUT_MS
+        )
+        out, truncated = _truncate_value(res.model_dump(mode="json", by_alias=True))
+        if truncated:
+            out["truncated"] = True
+        append_audit(
+            actor="mcp",
+            command="flagproof_collide",
+            environment=cfg.environment,
+            config_sha256=sha,
+            result=res.verdict.value,
+            finding_ids=[],
+            exit_code=0 if res.verdict.value == "SAFE_TOGETHER" else 1,
+            write=False,
+        )
+        return out
+    except Exception as exc:  # noqa: BLE001
+        return _error_payload(exc)
