@@ -32,12 +32,17 @@ def load_state(path: Path = DEFAULT_STATE_PATH) -> WatchState:
         return WatchState()
     if not isinstance(raw, dict):
         return WatchState()
+    try:
+        last_alert_ts = float(raw.get("last_alert_ts") or 0.0)
+        consecutive_fetch_failures = int(raw.get("consecutive_fetch_failures") or 0)
+    except (TypeError, ValueError, OverflowError):
+        return WatchState()
     return WatchState(
         last_good_sha256=str(raw.get("last_good_sha256") or ""),
         last_checked_at=str(raw.get("last_checked_at") or ""),
         last_alert_sha256=str(raw.get("last_alert_sha256") or ""),
-        last_alert_ts=float(raw.get("last_alert_ts") or 0.0),
-        consecutive_fetch_failures=int(raw.get("consecutive_fetch_failures") or 0),
+        last_alert_ts=last_alert_ts,
+        consecutive_fetch_failures=consecutive_fetch_failures,
         open_draft_prs={str(k): str(v) for k, v in (raw.get("open_draft_prs") or {}).items()}
         if isinstance(raw.get("open_draft_prs"), dict)
         else {},

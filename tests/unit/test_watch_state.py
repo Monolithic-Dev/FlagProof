@@ -33,3 +33,9 @@ def test_corrupt_state_resets_safely(tmp_path: Path) -> None:
 
     state_path.write_text("[1, 2, 3]", encoding="utf-8")
     assert load_state(state_path) == WatchState()
+
+    state_path.write_text('{"last_alert_ts":"not-a-number"}', encoding="utf-8")
+    assert load_state(state_path) == WatchState()
+
+    state_path.write_text('{"consecutive_fetch_failures": {}}', encoding="utf-8")
+    assert load_state(state_path) == WatchState()

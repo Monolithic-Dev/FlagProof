@@ -96,4 +96,8 @@ def append_audit(
         entry["receipt_id"] = receipt_id
     with target.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(entry, separators=(",", ":")) + "\n")
+    try:
+        os.chmod(target, 0o600)
+    except OSError:
+        pass
     return target
