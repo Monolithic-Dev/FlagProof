@@ -1,0 +1,146 @@
+{
+  "schema": "flagproof.diff/1",
+  "environment": "demo",
+  "base_config_sha256": "sha256:5183c505516e032d9f67a425f06ad37686cbbc70eff06ac32cfb2f6163212d4c",
+  "new_config_sha256": "sha256:d431d3c849d7bcc4b1f957ac08a0b2ad7094726ee647b3ab6f955d3f6819f84c",
+  "verdict": "VIOLATED",
+  "new_violations": [
+    {
+      "id": "F-0001",
+      "kind": "invariant",
+      "invariant_id": "I-001",
+      "keep_id": null,
+      "description": "Never serve new_pricing=B while legacy_tax_rules is off (tax mismatch).",
+      "verdict": "VIOLATED",
+      "status": "CONFIRMED",
+      "reason": null,
+      "severity": "critical",
+      "witness": {
+        "traits": {
+          "app_build": 420,
+          "plan": "pro",
+          "region": "EU",
+          "signup_year": 2021
+        },
+        "identifier": "fp-witness-000002",
+        "buckets": {
+          "5": {
+            "value": 47.5495099019804,
+            "cell": [
+              0.0,
+              50.0
+            ],
+            "rule": "beta_pro: split <= 50"
+          }
+        },
+        "served": {
+          "legacy_tax_rules": {
+            "enabled": false,
+            "value": null
+          },
+          "new_pricing": {
+            "enabled": true,
+            "value": "B"
+          }
+        },
+        "roster_matches": null
+      },
+      "explanation": null,
+      "coverage": {
+        "rules_total": 14,
+        "rules_supported": 14,
+        "unsupported": []
+      },
+      "config_sha256": "sha256:d431d3c849d7bcc4b1f957ac08a0b2ad7094726ee647b3ab6f955d3f6819f84c",
+      "created_at": "<TS>",
+      "vacuous": false
+    }
+  ],
+  "pre_existing_violations": [],
+  "unknowns": [],
+  "still_proved": [
+    "I-002",
+    "I-003"
+  ],
+  "keeps": [
+    {
+      "id": "K-001",
+      "result": "PRESERVED",
+      "witness": null,
+      "note": null
+    },
+    {
+      "id": "K-002",
+      "result": "PRESERVED",
+      "witness": null,
+      "note": null
+    }
+  ],
+  "state_delta": {
+    "added": [
+      {
+        "bulk_discount": {
+          "enabled": false,
+          "value": null
+        },
+        "checkout_cta": {
+          "enabled": true,
+          "value": "default"
+        },
+        "legacy_tax_rules": {
+          "enabled": false,
+          "value": null
+        },
+        "new_pricing": {
+          "enabled": true,
+          "value": "B"
+        }
+      },
+      {
+        "bulk_discount": {
+          "enabled": false,
+          "value": null
+        },
+        "checkout_cta": {
+          "enabled": true,
+          "value": "default"
+        },
+        "legacy_tax_rules": {
+          "enabled": true,
+          "value": null
+        },
+        "new_pricing": {
+          "enabled": true,
+          "value": "B"
+        }
+      },
+      {
+        "bulk_discount": {
+          "enabled": true,
+          "value": null
+        },
+        "checkout_cta": {
+          "enabled": true,
+          "value": "default"
+        },
+        "legacy_tax_rules": {
+          "enabled": true,
+          "value": null
+        },
+        "new_pricing": {
+          "enabled": true,
+          "value": "B"
+        }
+      }
+    ],
+    "removed": [],
+    "truncated": false
+  },
+  "alternatives": [],
+  "coverage": {
+    "rules_total": 14,
+    "rules_supported": 14,
+    "unsupported": []
+  },
+  "notes": []
+}

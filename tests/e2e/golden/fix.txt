@@ -1,0 +1,6 @@
+F-0001  fix candidates
+  C1  [OK] ACCEPTED  set override: new_pricing -> control for segment eu_legacy_retired (top)
+      proved I-001 I-002 I-003 · keeps K-001 K-002 preserved · state delta 1
+  C2  [X] REJECTED  add condition on beta_pro: region NOT_EQUAL EU
+      breaks K-002: EU pro users who signed up in 2022 or later and get B today must still get B.
+Wrote fixes/P-0001.yaml (C1)

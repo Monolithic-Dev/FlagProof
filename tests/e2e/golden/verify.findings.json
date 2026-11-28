@@ -1,0 +1,123 @@
+{
+  "schema": "flagproof.findings/1",
+  "environment": "demo",
+  "config_sha256": "sha256:bef190d9b44368c99dd5719585b23863847d3769083722442cd38bab5ac2f694",
+  "generated_at": "<TS>",
+  "summary": {
+    "proved": 2,
+    "violated": 1,
+    "unknown": 0
+  },
+  "coverage": {
+    "rules_total": 14,
+    "rules_supported": 14,
+    "unsupported": []
+  },
+  "findings": [
+    {
+      "id": "F-0001",
+      "kind": "invariant",
+      "invariant_id": "I-001",
+      "keep_id": null,
+      "description": "Never serve new_pricing=B while legacy_tax_rules is off (tax mismatch).",
+      "verdict": "VIOLATED",
+      "status": "CONFIRMED",
+      "reason": null,
+      "severity": "critical",
+      "witness": {
+        "traits": {
+          "app_build": 420,
+          "plan": "pro",
+          "region": "EU",
+          "signup_year": 2021
+        },
+        "identifier": "fp-witness-000004",
+        "buckets": {
+          "5": {
+            "value": 14.182836567313462,
+            "cell": [
+              0.0,
+              30.0
+            ],
+            "rule": "beta_pro: split <= 30"
+          }
+        },
+        "served": {
+          "legacy_tax_rules": {
+            "enabled": false,
+            "value": null
+          },
+          "new_pricing": {
+            "enabled": true,
+            "value": "B"
+          }
+        },
+        "roster_matches": [
+          0,
+          10
+        ]
+      },
+      "explanation": null,
+      "coverage": {
+        "rules_total": 14,
+        "rules_supported": 14,
+        "unsupported": []
+      },
+      "config_sha256": "sha256:bef190d9b44368c99dd5719585b23863847d3769083722442cd38bab5ac2f694",
+      "created_at": "<TS>",
+      "vacuous": false
+    },
+    {
+      "id": "F-0002",
+      "kind": "invariant",
+      "invariant_id": "I-002",
+      "keep_id": null,
+      "description": "EU free-plan users never get the bulk discount (regulatory).",
+      "verdict": "PROVED",
+      "status": null,
+      "reason": null,
+      "severity": "high",
+      "witness": null,
+      "explanation": null,
+      "coverage": {
+        "rules_total": 14,
+        "rules_supported": 14,
+        "unsupported": []
+      },
+      "config_sha256": "sha256:bef190d9b44368c99dd5719585b23863847d3769083722442cd38bab5ac2f694",
+      "created_at": "<TS>",
+      "vacuous": false
+    },
+    {
+      "id": "F-0003",
+      "kind": "invariant",
+      "invariant_id": "I-003",
+      "keep_id": null,
+      "description": "checkout_cta must never serve the unfinished 'urgency' variant.",
+      "verdict": "PROVED",
+      "status": null,
+      "reason": null,
+      "severity": "medium",
+      "witness": null,
+      "explanation": null,
+      "coverage": {
+        "rules_total": 14,
+        "rules_supported": 14,
+        "unsupported": []
+      },
+      "config_sha256": "sha256:bef190d9b44368c99dd5719585b23863847d3769083722442cd38bab5ac2f694",
+      "created_at": "<TS>",
+      "vacuous": true
+    }
+  ],
+  "lint": [],
+  "notes": [
+    "I-003 is vacuously proved (constant/contradictory expression)"
+  ],
+  "tool": {
+    "name": "flagproof",
+    "version": "<VER>",
+    "engine_version": "<ENGINE>",
+    "z3_version": "<Z3>"
+  }
+}

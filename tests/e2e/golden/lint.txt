@@ -1,0 +1,6 @@
+flagproof lint  rules 14/14 supported
+
+  L-0001 [?] shadowed_override    override of 'eu_legacy_retired' on recs_v2 never applies: every matching user is already matched by 'mobile_modern' (priority 1)
+  L-0002 [?] unreachable_variant  variant 'urgency' of checkout_cta can never be served
+
+2 lint finding(s).
