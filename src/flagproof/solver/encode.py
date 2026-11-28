@@ -158,9 +158,7 @@ class Encoding:
                     cond, segment_id, segment_name, "closed_semver_domain_required"
                 )
             target = _parse_semver(cond.value)
-            parsed_values = {
-                literal: _parse_semver(literal) for literal in spec.allowed_values
-            }
+            parsed_values = {literal: _parse_semver(literal) for literal in spec.allowed_values}
             if target is None or any(value is None for value in parsed_values.values()):
                 return self._unsupported_var(cond, segment_id, segment_name, "invalid_semver")
             self.tracker.record_supported(cond)

@@ -205,7 +205,6 @@ def plan_question(
         if no_llm or not (os.getenv("ANTHROPIC_API_KEY") or os.getenv("FLAGPROOF_LLM_REPLAY")):
             raise
         # Validate structural summary prompt isolation (S-06: feature/segment/trait names only)
-        from pydantic import TypeAdapter
 
         from flagproof.agents.llm import call_structured
 
@@ -221,6 +220,7 @@ def plan_question(
             "traits": sorted(inv_file.traits),
         }
         payload = {"question": question[:400], "schema_summary": structural_summary}
+
         class _QueryEnvelope(BaseModel):
             query: Query
 

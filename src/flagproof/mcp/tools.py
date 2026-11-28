@@ -531,4 +531,4 @@ def flagproof_collide(
         )
         return out  # type: ignore[no-any-return]
     except Exception as exc:  # noqa: BLE001
-        return _error_payload(exc)  
+        return _error_payload(exc)
