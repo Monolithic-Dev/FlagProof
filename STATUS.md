@@ -7,14 +7,16 @@ Updated: **2026-11-28** (`main`, version `0.2.0`)
 | Gate | Command | Result |
 |---|---|---|
 | Day 0 | `uv run python scripts/day0_checks.py` | **PASS** — `flagsmith-flag-engine==11.1.2`, `z3-solver==5.4.1.0`, `vendor/engine-test-data`, `MCPServer (mcp 2.x)` |
+| Full Test Suite | `uv run pytest -q` | **PASS** — `250 passed, 1 skipped` (zero failures across repository) |
 | Parity (`G1`) | `uv run flagproof parity` | **PASS** — `agree 102 \| disagree 0 \| skipped-unsupported 0` |
 | Scene 1 (`G2`) | `uv run pytest tests/e2e/test_scene1.py -q` | **PASS** — `1 passed` |
 | Mutation check | `uv run python scripts/mutation_check.py` | **PASS** — `5/5 mutants killed` |
 | Upgrades A (`G3U-a`) | `make gate-upgrades-a` | **PASS** — `11 passed` |
-| Upgrades B (`G3U-b`) | `make gate-upgrades-b` | **PASS** — `15 passed` |
+| Upgrades B (`G3U-b`) | `make gate-upgrades-b` | **PASS** — `17 passed` (including `X1` differential and `X5` bug-class examples) |
+| Corpus (`X2`) | `make corpus` | **PASS** — `102/102` official Flagsmith test cases loaded with `0` crashes |
 | Bench-lite (`U12`) | `uv run pytest tests/e2e/test_bench.py -q` | **PASS** — `16/16` match `bench/expected.json` (`7/7` unsafe blocked; recorded in `bench/results/latest.json`) |
 | Proof Bundle (`U10`) | `uv run flagproof bundle ... && uv run flagproof bundle verify out/bundle` | **PASS** — `3/3` SMT-LIB 2.6 queries verified with `cvc5==1.4.2` |
-| Lint & Types | `uv run ruff format --check src tests scripts && uv run ruff check . && uv run mypy --strict src/flagproof/solver src/flagproof/config` | **PASS** — `193 files already formatted`, `All checks passed!`, `13 source files` strict mypy clean |
+| Lint & Types | `uv run ruff format --check src tests scripts && uv run ruff check . && uv run mypy --strict src/flagproof/solver src/flagproof/config` | **PASS** — `199 files already formatted`, `All checks passed!`, `14 source files` strict mypy clean |
 
 ## 2. Hardening Checklist (`H1`–`H12`)
 
@@ -50,6 +52,7 @@ The following deferred capabilities were subsequently implemented and merged:
 | Closed-domain numeric SemVer comparisons | PR #18; `tests/unit/test_encode.py` |
 | Weighted roster population shares | PR #19; `tests/unit/test_report.py` |
 | No-Z3 finite fallback evaluator | PRs #20–#21; `tests/unit/test_fallback.py` |
+| Live Interactive Web UI & Showcase | `docs/index.html`; `make ui`; GitHub Pages workflow `.github/workflows/deploy-pages.yml` |
 
 The pinned `vendor/engine-test-data` submodule must be initialized (`git submodule update --init --recursive`) before parity; with it initialized, parity reports `agree 102 | disagree 0 | skipped-unsupported 0`.
 
