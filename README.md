@@ -304,3 +304,54 @@ FlagProof/
 ├── bench/             # 16-case Bench-lite agent proposal corpus & expected verdicts
 └── tests/             # 259 passing tests (unit, property/Hypothesis, parity, e2e, agents, perf)
 ```
+
+---
+
+<a name="tech-stack"></a>
+
+## Tech Stack
+
+| Layer | Technology | Role |
+|---|---|---|
+| **Formal Solver** | `z3-solver` (`5.4.1.0`) | Encodes Flagsmith rules, priorities, & buckets into SMT queries |
+| **Second Solver** | `cvc5` (`1.4.2`) | Independent SMT-LIB 2.6 recheck for `flagproof bundle verify` |
+| **Flag Oracle** | `flagsmith-flag-engine` (`11.1.2`) | Replays every witness & counterfactual (`102/102` parity) |
+| **Agent Protocol** | `mcp` (`2.3.0`) + Claude Code Hooks | 9 read-only MCP tools + `PreToolUse` Interlock gate |
+| **LLM & Guardrails** | `anthropic` (`2.14.0`) | Optional structured explainer/fixer with canary & injection guards |
+| **CLI & Schemas** | `typer`, `pydantic` (`2.14.4`) | Canonical exit codes (`0`–`5`), strict YAML/JSON validation |
+| **Packaging & QA** | `uv`, `pytest`, `hypothesis`, `mypy`, `ruff` | Deterministic lockfile, property tests, strict typing |
+
+---
+
+<a name="cli-and-exit-codes"></a>
+
+## CLI Reference & Canonical Exit Codes
+
+| Exit Code | Constant | Meaning |
+|---|---|---|
+| `0` | `EXIT_OK` | All invariants `PROVED` (or change safe) |
+| `1` | `EXIT_VIOLATED` | At least one invariant `VIOLATED` (confirmed by Flagsmith engine) |
+| `2` | `EXIT_UNKNOWN` | At least one invariant `UNKNOWN` (e.g., unsupported operator in cone) |
+| `3` | `EXIT_USAGE_ERROR` | Invalid CLI arguments, schema, or `flagproof.yaml` |
+| `4` | `EXIT_FETCH_ERROR` | Flagsmith API unreachable or invalid key |
+| `5` | `EXIT_ROLLED_BACK` | Policy refusal or post-apply auto-rollback triggered |
+
+---
+
+<a name="ci-and-security"></a>
+
+## CI/CD & Security Model
+
+- **Key Separation:** Local development, CI checks, and MCP tools only ever use the read-only `FLAGSMITH_SERVER_KEY` (`ser.*`). Only the human-gated `flagproof-apply` workflow holds `FLAGSMITH_ADMIN_KEY`.
+- **Author Guard (`scripts/author_guard.py`):** Blocks automated agents or bots from approving `flagproof.yaml` or `fixes/**` pull requests.
+- **SARIF & PR Comments:** `flagproof bundle` emits GitHub-compatible SARIF (`results.sarif`) and SVG status badges.
+- **Webhook Verification:** `flagproof watch` validates incoming Flagsmith webhooks with constant-time HMAC-SHA256 signatures and rate limiting.
+
+---
+
+<a name="contributing-and-license"></a>
+
+## Contributing & License
+
+Contributions are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`SECURITY.md`](SECURITY.md).  
+Released under the [MIT License](LICENSE).
