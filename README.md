@@ -240,3 +240,67 @@ claude mcp add flagproof \
 - **Pinned Versions:** Python `>=3.11`, `z3-solver==5.4.1.0`, `cvc5==1.4.2`, `flagsmith-flag-engine==11.1.2`, `mcp==2.3.0`, `anthropic==2.14.0`, `pydantic==2.14.4`.
 - **Coverage Bounds:** Operators marked unsupported (`REGEX`, unsupported JSONPath) downgrade affected proofs to `UNKNOWN`; identity overrides are listed in coverage notes; proof bundle `attestation.json` and `flagproof.receipt/1` are hash-bound (unsigned).
 - **Further Reading:** [`JUDGES.md`](JUDGES.md) · [`STATUS.md`](STATUS.md) · [`docs/modules.md`](docs/modules.md) · [`docs/known-issues.md`](docs/known-issues.md) · [`docs/edge-case-status.md`](docs/edge-case-status.md) · [`SECURITY.md`](SECURITY.md)
+
+---
+
+<a name="invariant-dsl"></a>
+
+## Invariant DSL (`flagproof.yaml`)
+
+Invariants and behavioural keeps are declared in `flagproof.yaml` and validated against the loaded Flagsmith environment:
+
+```yaml
+version: 1
+environment: demo
+
+traits:
+  region:       { type: string }
+  plan:         { type: string }
+  signup_year:  { type: int }
+  app_build:    { type: int }
+  is_internal:  { type: bool }
+
+invariants:
+  - id: I-001
+    description: "Never serve new_pricing=B while legacy_tax_rules is off (tax mismatch)."
+    severity: critical
+    never:
+      all:
+        - { feature: new_pricing, serves: B }
+        - { feature: legacy_tax_rules, enabled: false }
+
+keeps:
+  - id: K-001
+    description: "Non-EU pro users who get B today must still get B."
+    mode: preserve
+    population:
+      all:
+        - { user: { plan: { equals: pro } } }
+        - { user: { region: { not_equals: EU } } }
+    expect: { feature: new_pricing, serves: B }
+```
+
+---
+
+<a name="project-structure"></a>
+
+## Project Structure
+
+```text
+FlagProof/
+├── src/flagproof/
+│   ├── solver/        # Z3 encoder, finite fallback, domains, witness builder, unsupported tracker
+│   ├── engine/        # flagsmith-flag-engine replay oracle & 102-case parity runner
+│   ├── invariants/    # YAML parser, schema, Z3 compiler, concrete evaluator
+│   ├── checks/        # verify, diff, fixprove, preflight, ramp, atlas, collide, simplify, lint
+│   ├── interlock/     # Claude Code PreToolUse hook & Flagsmith MCP write adapter
+│   ├── mcp/           # 9 read-only MCP tools (stdio / streamable-http)
+│   ├── bundle/        # SMT-LIB 2.6 proof bundle export, cvc5 recheck, SARIF, SVG badge
+│   ├── report/        # Single-file accessible HTML report & terminal text renderer
+│   ├── agents/        # LLM explainer, fixer, policy writer (with canary & prompt-injection guard)
+│   └── watch/         # HMAC-SHA256 webhook receiver & drift watcher
+├── demo/              # Offline environment snapshots, 2,000-user roster, & storyboard (record.md)
+├── examples/          # 01-shadowed-override, 02-priority-order-bug, 03-percentage-split-overlap
+├── bench/             # 16-case Bench-lite agent proposal corpus & expected verdicts
+└── tests/             # 259 passing tests (unit, property/Hypothesis, parity, e2e, agents, perf)
+```
