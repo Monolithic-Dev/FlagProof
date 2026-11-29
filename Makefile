@@ -1,4 +1,7 @@
-.PHONY: install day0 demo demo-interlock corpus gate-parity gate-scene1 gate-product gate-upgrades-a gate-upgrades-b bench bundle gate-freeze lint
+.PHONY: install day0 demo demo-interlock corpus gate-parity gate-scene1 gate-product gate-upgrades-a gate-upgrades-b bench bundle gate-freeze lint ui
+
+ui:
+	uv run python -c "import os, webbrowser; os.getenv('NO_BROWSER') == '1' or webbrowser.open('http://localhost:8000'); import http.server, socketserver; socketserver.TCPServer.allow_reuse_address = True; http.server.test(HandlerClass=http.server.SimpleHTTPRequestHandler, port=8000, bind='127.0.0.1')" --directory docs
 
 install:
 	uv sync --all-extras

@@ -19,6 +19,8 @@ Feature-flag tools show which flags exist, not which **combinations** targeting 
 
 ## 2. 60-Second Quickstart (Offline — No Keys or LLM Needed)
 
+> 🌐 **Live Web Demo & Visual Showcase**: [https://monolithic-dev.github.io/FlagProof/](https://monolithic-dev.github.io/FlagProof/) — Explore the interactive proof simulator, embedded HTML reports, and Claude Code Interlock visualizer directly in your browser.
+
 ```bash
 git clone --recurse-submodules https://github.com/Monolithic-Dev/FlagProof.git
 cd FlagProof
@@ -26,6 +28,9 @@ make install            # uv sync --all-extras && git submodule update --init --
 
 # Run offline verification & open static witness report
 NO_BROWSER=1 make demo
+
+# Launch interactive web UI locally
+make ui
 ```
 
 Try the flagship commands offline against `demo/environment-document.json`:
