@@ -43,6 +43,15 @@ uv run flagproof why-not --feature recs_v2 --state enabled --traits '{"region":"
 uv run flagproof collide demo/changes/X.json demo/changes/Y.json --document demo/environment-document.json
 uv run flagproof bundle --document demo/environment-document.json --out out/bundle
 uv run flagproof bundle verify out/bundle
+uv run python scripts/demo_interlock.py                     # Demo Claude Code Interlock safety gate without Claude Code
+uv run flagproof verify --document demo/unsupported-operator.json --invariants flagproof.yaml --no-llm  # Honest UNKNOWN
+```
+
+### Try Bug-Class Examples (`examples/`)
+```bash
+uv run flagproof verify --document examples/01-shadowed-override/env.json --invariants examples/01-shadowed-override/flagproof.yaml --no-llm
+uv run flagproof verify --document examples/02-priority-order-bug/env.json --invariants examples/02-priority-order-bug/flagproof.yaml --no-llm
+uv run flagproof verify --document examples/03-percentage-split-overlap/env.json --invariants examples/03-percentage-split-overlap/flagproof.yaml --no-llm
 ```
 
 ---
