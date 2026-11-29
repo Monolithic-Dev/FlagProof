@@ -44,7 +44,7 @@
             "enabled": true,
             "django_id": 12,
             "feature_segment": {
-              "priority": 0
+              "priority": 1
             },
             "featurestate_uuid": "45248127-9636-4b51-8600-cf50efe844b8",
             "feature_state_value": "control",
