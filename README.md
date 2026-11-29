@@ -327,6 +327,33 @@ FlagProof/
 
 ## CLI Reference & Canonical Exit Codes
 
+### All CLI Commands
+
+| Command | Purpose |
+|---|---|
+| `flagproof verify` | Prove all invariants in `flagproof.yaml` over the environment document |
+| `flagproof atlas` | Compute and render all reachable feature combinations (HTML / text / JSON) |
+| `flagproof diff` | Verify a proposed `Change` (or `--between OLD NEW` snapshots) against invariants & keeps |
+| `flagproof fix` | Synthesize and re-prove candidate fix plans for a violated finding |
+| `flagproof prove` | Re-prove a saved fix plan (`fixes/P-*.yaml`) |
+| `flagproof preflight` | Run E1–E4 experiment pre-flight checks (arm invariants, reachability, pinned cohorts) |
+| `flagproof ramp` | Prove all `PERCENTAGE_SPLIT` values across `[from, to]` in a single symbolic query |
+| `flagproof ask` | Answer natural-language questions via closed Query IR + solver + engine |
+| `flagproof why-not` | Compute minimal trait counterfactuals explaining why a user did not receive a state |
+| `flagproof collide` | Compose multiple changes across merge orders to detect joint violations |
+| `flagproof simplify` | Suggest redundant-rule simplifications proved equivalent via Z3 |
+| `flagproof lint` | Detect shadowed overrides and unreachable variants statically |
+| `flagproof bundle` | Export SMT-LIB 2.6 queries, SARIF (`results.sarif`), and SVG badge |
+| `flagproof bundle verify` | Independently re-verify exported SMT-LIB 2.6 queries with `cvc5` |
+| `flagproof explain` | Replay a specific user's traits through `flagsmith-flag-engine` and show deciding rules |
+| `flagproof watch` | Start HMAC-SHA256-verified webhook receiver for live drift detection |
+| `flagproof apply` | CI-only Management API applier with pre-reproof, post-verify, and auto-rollback |
+| `flagproof interlock` | Claude Code `PreToolUse` hook adapter for Flagsmith MCP writes |
+| `flagproof mcp` | Run the 9-tool read-only MCP server (`stdio` or `--http`) |
+| `flagproof parity` | Run `102`-case parity suite against `vendor/engine-test-data` |
+
+### Canonical Exit Codes
+
 | Exit Code | Constant | Meaning |
 |---|---|---|
 | `0` | `EXIT_OK` | All invariants `PROVED` (or change safe) |
@@ -335,6 +362,63 @@ FlagProof/
 | `3` | `EXIT_USAGE_ERROR` | Invalid CLI arguments, schema, or `flagproof.yaml` |
 | `4` | `EXIT_FETCH_ERROR` | Flagsmith API unreachable or invalid key |
 | `5` | `EXIT_ROLLED_BACK` | Policy refusal or post-apply auto-rollback triggered |
+
+---
+
+<a name="mcp-reference"></a>
+
+## MCP Tool Reference (9 Read-Only Tools)
+
+| Tool | Inputs | Output |
+|---|---|---|
+| `flagproof_list_invariants` | — | Declared invariants, keeps, and trait specs |
+| `flagproof_verify_change` | `change`, `alternatives?` | Diff verdict, new violations, preserved keeps, exposure tier, `receipt_id` |
+| `flagproof_explain_user` | `traits`, `identifier?` | Served states, deciding rules, invariant checks, engine agreement |
+| `flagproof_suggest_fix` | `finding_id` or `change` | Accepted & rejected fix candidates with proofs and keep checks |
+| `flagproof_propose_invariant` | `text` | Validated draft invariant in `proposals/` (human PR required) |
+| `flagproof_preflight_experiment` | `experiment` | E1–E4 arm reachability, invariant verdicts, pinned cohorts |
+| `flagproof_ramp_check` | `segment`, `from_pct?`, `to_pct?` | Symbolic ramp verdict and first unsafe split threshold |
+| `flagproof_ask` | `question` or `query` | Solver + engine-confirmed answer with witness and coverage |
+| `flagproof_collide` | `changes`, `max_orders?` | Joint collision verdict and order-dependence analysis |
+
+---
+
+<a name="configuration"></a>
+
+## Environment Variables & Configuration
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `FLAGSMITH_SERVER_KEY` | For live API | Read-only server key (`ser.*`) to fetch environment documents |
+| `FLAGSMITH_API_URL` | Optional | Flagsmith API base URL (default: `https://api.flagsmith.com`) |
+| `FLAGSMITH_ADMIN_KEY` | CI apply only | Management API key — **never** used locally or by agents |
+| `FLAGPROOF_DOCUMENT` | Optional | Path to local environment document JSON (offline mode) |
+| `FLAGPROOF_INVARIANTS` | Optional | Path to `flagproof.yaml` (default: `flagproof.yaml`) |
+| `ANTHROPIC_API_KEY` | Optional | Enables LLM explainer/fixer/policy-writer (bypassed with `--no-llm`) |
+| `FLAGPROOF_MODEL` | Optional | Override Anthropic model name |
+| `FLAGPROOF_LLM_REPLAY` | Optional | Directory of recorded LLM fixtures for deterministic offline replay |
+
+---
+
+<a name="examples-and-testing"></a>
+
+## Examples, Benchmarks, & Testing Gates
+
+- **Bug-Class Examples (`examples/`):**
+  - `01-shadowed-override`: `eu_users` shadows `eu_pro_users` (`shadowed_override` lint + `I-001 VIOLATED`).
+  - `02-priority-order-bug`: `promo_cohort` outranks `free_block` (`I-001 VIOLATED`).
+  - `03-percentage-split-overlap`: Independent `25%` splits overlap (`I-001 VIOLATED`).
+- **Honest `UNKNOWN` Demo:** `demo/unsupported-operator.json` introduces a `REGEX` rule, downgrading `I-003` to `UNKNOWN` (`13/14` rules covered, exit `2`).
+- **Verification Commands:**
+
+```bash
+uv run pytest -q                                  # 259 passed, 1 skipped
+uv run ruff check src tests scripts               # All checks passed
+uv run mypy src                                   # 90 source files clean
+uv run python scripts/day0_checks.py              # Dependencies & MCP server
+uv run python scripts/mutation_check.py           # 5/5 encoder mutants killed
+uv run flagproof parity                           # 102/102 engine-test-data agree
+```
 
 ---
 
