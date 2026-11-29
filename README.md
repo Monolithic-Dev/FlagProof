@@ -1,70 +1,86 @@
-# Flagproof
+<div align="center">
 
-> *Don't sample your flags. Prove them.*
+<img src="docs/assets/banner.svg" alt="FlagProof — Don't sample your flags. Prove them." width="100%"/>
 
-[![Status](docs/sample-badge.svg)](docs/sample-report.html) ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg) ![Python: 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
+<p>
+<b>Formal verification, reachability analysis, and an AI-agent safety interlock for Flagsmith.</b><br/>
+<i>The LLM proposes, the solver disposes, the human signs.</i>
+</p>
 
-Everyone else makes AI agents better at **asking**. Flagproof makes the agent unable to be **wrong silently**.  
-**Core principle:** *The LLM proposes, the solver disposes, the human signs.*
+<p>
+<a href="docs/sample-report.html"><img src="docs/sample-badge.svg" alt="FlagProof Status"></a>
+<img src="https://img.shields.io/badge/tests-259%20passing-16a34a?style=flat-square&logo=pytest&logoColor=white" alt="259 tests passing">
+<img src="https://img.shields.io/badge/parity-102%2F102%20agree-0ea5e9?style=flat-square" alt="102/102 parity">
+<img src="https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-475569?style=flat-square" alt="MIT License"></a>
+</p>
 
-Start with [`JUDGES.md`](JUDGES.md) for the 60-second offline walkthrough, or open static outputs directly: [`docs/sample-report.html`](docs/sample-report.html) · [`docs/sample-atlas.html`](docs/sample-atlas.html).
+<p>
+<img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
+<img src="https://img.shields.io/badge/Z3%20SMT-0F172A?style=for-the-badge" alt="Z3 SMT">
+<img src="https://img.shields.io/badge/cvc5-1E293B?style=for-the-badge" alt="cvc5">
+<img src="https://img.shields.io/badge/Flagsmith-6633FF?style=for-the-badge" alt="Flagsmith">
+<img src="https://img.shields.io/badge/Model%20Context%20Protocol-000000?style=for-the-badge" alt="MCP">
+<img src="https://img.shields.io/badge/GitHub%20Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white" alt="GitHub Actions">
+<img src="https://img.shields.io/badge/Pydantic-E92063?style=for-the-badge&logo=pydantic&logoColor=white" alt="Pydantic">
+<img src="https://img.shields.io/badge/uv-DE5FE9?style=for-the-badge&logo=uv&logoColor=white" alt="uv">
+</p>
 
----
+<p>
+<a href="#overview"><b>Overview</b></a> &nbsp;·&nbsp;
+<a href="#screenshots"><b>Screenshots</b></a> &nbsp;·&nbsp;
+<a href="#architecture"><b>Architecture</b></a> &nbsp;·&nbsp;
+<a href="#user-flows"><b>User Flows</b></a> &nbsp;·&nbsp;
+<a href="#flagsmith-surfaces"><b>Flagsmith Surfaces</b></a> &nbsp;·&nbsp;
+<a href="#quickstart"><b>Quickstart</b></a> &nbsp;·&nbsp;
+<a href="#interlock-and-tiers"><b>Interlock &amp; Tiers</b></a> &nbsp;·&nbsp;
+<a href="#mcp-setup"><b>MCP Setup</b></a> &nbsp;·&nbsp;
+<a href="#documentation"><b>Docs</b></a>
+</p>
 
-## 1. The Problem
-
-Feature-flag tools show which flags exist, not which **combinations** targeting rules make reachable. A sampled preview over 2,000 test users only sees those 2,000 rows (`demo/sample_check.py` finds **0 violations** on the demo config). Yet one user landing where four segments overlap (`beta_pro`, `eu_legacy_retired`, `eu_users`, `mobile_modern`) receives `new_pricing=B` with `legacy_tax_rules=false` (`I-001 VIOLATED`).
-
----
-
-## 2. 60-Second Quickstart (Offline — No Keys or LLM Needed)
-
-```bash
-git clone --recurse-submodules https://github.com/Monolithic-Dev/FlagProof.git
-cd FlagProof
-make install            # uv sync --all-extras && git submodule update --init --recursive
-
-# Run offline verification & open static witness report
-NO_BROWSER=1 make demo
-```
-
-Try the flagship commands offline against `demo/environment-document.json`:
-
-```bash
-uv run python demo/sample_check.py                         # 2,000 roster users: finds nothing
-uv run flagproof verify --document demo/environment-document.json --invariants flagproof.yaml --no-llm --roster demo/roster.json
-uv run flagproof atlas  --document demo/environment-document.json --format text
-uv run flagproof diff   --document demo/environment-document.json --change demo/agent_rollout_change.json --alternatives
-uv run flagproof fix    --document demo/environment-document.json --finding F-0001 --no-llm
-uv run flagproof preflight --experiment demo/experiment-checkout-cta.yaml --document demo/environment-document.json
-uv run flagproof ramp   --plan demo/ramp-beta-pro.yaml --document demo/environment-document.json
-uv run flagproof ask    "Can an EU free user ever get bulk_discount?" --document demo/environment-document.json --no-llm
-uv run flagproof why-not --feature recs_v2 --state enabled --traits '{"region":"US","plan":"free","app_build":399,"is_internal":false}' --document demo/environment-document.json
-uv run flagproof collide demo/changes/X.json demo/changes/Y.json --document demo/environment-document.json
-uv run flagproof bundle --document demo/environment-document.json --out out/bundle
-uv run flagproof bundle verify out/bundle
-```
+</div>
 
 ---
 
-## 3. How Flagproof Uses Flagsmith
+<a name="overview"></a>
 
-| Flagsmith Surface | How Flagproof Uses It |
-|---|---|
-| Environment Document (`ser.*` read key) | Source of truth fetched live or loaded from offline snapshots |
-| `flagsmith-flag-engine` (`11.1.2`) & `engine-test-data` | Oracle: every witness & counterfactual is replayed; `102/102` parity cases agree |
-| Segments, `ALL`/`ANY`/`NONE` rule trees & operators | Encoded into Z3 logic; unsupported operators downgrade `PROVED` to `UNKNOWN` |
-| Segment Overrides & Priorities | First-match semantics, shadowed overrides, collision merge orders, culprit bisect |
-| Multivariate & `PERCENTAGE_SPLIT` | Bucket intervals, symbolic single-query ramp pre-proof, experiment arm intervals |
-| Identities & Traits | Witness generation, `explain`, and minimal `why-not` counterfactuals (identifiers hashed) |
-| Management API | CI-only `flagproof apply` (`FLAGSMITH_ADMIN_KEY`) with pre-reproof, post-verify, and auto-rollback |
-| Webhooks | `flagproof watch` receiver with constant-time HMAC-SHA256 verification and rate limiting |
-| **Official Flagsmith MCP** | **Interlock** (`PreToolUse` hook) intercepts write tools, denies unsafe writes with witnesses, and asks humans with receipts |
-| **Experiments** | **Experiment Pre-flight** (`E1`..`E4`) proves arm invariants, reachability, and override-pinned cohorts before launch |
+## Overview
+
+Feature-flag dashboards show which flags exist, not which **combinations** of targeting rules make reachable. A sampled preview over 2,000 test users only checks those 2,000 rows (`demo/sample_check.py` finds **0 violations** on the demo environment). Yet a single user landing where four segments overlap (`beta_pro`, `eu_legacy_retired`, `eu_users`, `mobile_modern`) receives `new_pricing=B` while `legacy_tax_rules=false` (`I-001 VIOLATED`).
+
+**FlagProof** replaces sampling with mathematical proof:
+
+- **Exhaustive SMT Verification:** Encodes Flagsmith segments, `ALL`/`ANY`/`NONE` rule trees, priorities, multivariate allocations, and `PERCENTAGE_SPLIT` buckets into Z3 and re-checks standalone SMT-LIB 2.6 queries with `cvc5`.
+- **Real-Engine Replay Oracle:** Every violation witness and counterfactual is replayed through `flagsmith-flag-engine` (`102/102` parity cases agree with `0` disagreements).
+- **Honest Coverage & `UNKNOWN` Downgrade:** Unsupported operators (such as `REGEX`) never produce a false `PROVED` — affected invariants downgrade to `UNKNOWN` with exact rule coverage (`13/14`).
+- **AI Agent Interlock:** Intercepts Flagsmith MCP writes via a Claude Code `PreToolUse` hook, blocks unsafe mutations with concrete witnesses, and requires human sign-off with hash-bound receipts for safe changes.
+
+Start with [`JUDGES.md`](JUDGES.md) for the 60-second offline walkthrough, or open the static outputs directly: [`docs/sample-report.html`](docs/sample-report.html) · [`docs/sample-atlas.html`](docs/sample-atlas.html).
 
 ---
 
-## 4. Architecture & Trust Story
+<a name="screenshots"></a>
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/report.png" alt="FlagProof HTML Verification Report showing I-001 VIOLATED with concrete witness and engine confirmation"/><br/>
+      <sub><b>Verification Report (<code>out/report.html</code>)</b>: self-contained single-file HTML report with verdicts, rule coverage, witness cards, and engine replay confirmation</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/atlas.png" alt="FlagProof Reachable-State Atlas showing 16 reachable combinations out of 32"/><br/>
+      <sub><b>Reachable-State Atlas (<code>docs/sample-atlas.html</code>)</b>: visualizes all reachable feature combinations (16 of 32 on the demo config) and highlights overlap-depth-4 violations</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+<a name="architecture"></a>
+
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -78,29 +94,133 @@ flowchart LR
     Solver -->|Unsupported in cone| Unk["UNKNOWN (unsupported_rule)"]
 ```
 
-- **Witness Replay & Parity:** Every violation witness and `why-not` suggestion is replayed through `flagsmith-flag-engine`. `102/102` cases in `vendor/engine-test-data` agree with `0` disagreements, and `5/5` targeted encoder mutants are killed (`scripts/mutation_check.py`).
-- **Second-Solver Recheck (`cvc5==1.4.2`):** `flagproof bundle` exports standard SMT-LIB 2.6 queries and re-verifies every query independently with **cvc5** (`5/5` demo queries agree). Solver agreement does not replace engine parity, which is why we run both.
-- **Reachable-State Atlas:** On the demo config (`5` features), only **16 of 32** combinations are reachable; the `I-001` violation sits at **overlap depth 4** (missed by per-segment tests), and fix `C1` removes that exact state (`15` remaining).
-- **Bench-lite (16 Realistic Agent Proposals):** On the fixed demo environment (`S1`), Flagproof cleanly blocks **7/7** unsafe proposals (`5` invariant violations, `2` keep regressions: `B04`, `B07`, `B08`, `B09`, `B13`, `B14`, `B15`) and classifies safe changes across tiers **T0** (`2`), **T1** (`1`), and **T2** (`6`). Running static single-snapshot invariant evaluation against the `2,000`-user demo roster fails to catch the `2` preservation regressions (`B14`, `B15`) as well as missing the unfixed base `I-001` bug (`0` of `2,000`).
+### Verification & Trust Guarantees
+
+| Check | Result | Evidence |
+|---|---|---|
+| **Engine Parity** | `102/102` agree, `0` disagree | `vendor/engine-test-data` via `flagproof parity` |
+| **Mutation Testing** | `5/5` mutants killed | `scripts/mutation_check.py` |
+| **Second-Solver Recheck** | `3/3` SMT-LIB 2.6 queries verified | `cvc5==1.4.2` via `flagproof bundle verify` |
+| **Bench-lite Suite** | `16/16` match expected (`7/7` unsafe blocked) | `tests/e2e/test_bench.py` |
+| **Test Suite & Types** | `259 passed, 1 skipped`, `mypy` & `ruff` clean | `pytest`, `mypy src`, `ruff check` |
 
 ---
 
-## 5. Agent Interlock, Risk Tiers (`T0`..`T3`), & Sign-Off Boundary
+<a name="user-flows"></a>
 
-Opening this repo in Claude Code loads [`.claude/settings.json`](.claude/settings.json) (`PreToolUse` hook running `flagproof interlock`) and [`.claude/skills/flagproof/SKILL.md`](.claude/skills/flagproof/SKILL.md).
+## User Flows
+
+```mermaid
+sequenceDiagram
+    participant Dev as Developer / AI Agent
+    participant Hook as Interlock (PreToolUse)
+    participant Solver as Z3 + Flagsmith Engine
+    participant CI as GitHub Actions (CODEOWNERS)
+    participant API as Flagsmith Management API
+
+    Dev->>Hook: Propose flag / segment change
+    Hook->>Solver: Verify invariants & keeps
+    alt Violation Found (T3)
+        Solver-->>Hook: SAT + Engine-Confirmed Witness
+        Hook-->>Dev: DENY with witness & safe fix candidates
+    else Proved Safe (T0-T2)
+        Solver-->>Hook: UNSAT + Receipt Hash
+        Hook-->>Dev: ASK human with receipt_id & exposure tier
+        Dev->>CI: Open PR for human review
+        CI->>Solver: Re-prove live environment before write
+        CI->>API: Apply change (auto-rollback on failure)
+    end
+```
+
+---
+
+<a name="flagsmith-surfaces"></a>
+
+## How FlagProof Uses Flagsmith
+
+| Flagsmith Surface | How FlagProof Uses It |
+|---|---|
+| **Environment Document (`ser.*`)** | Source of truth fetched live or loaded from offline snapshots |
+| **`flagsmith-flag-engine` (`11.1.2`)** | Replay oracle: every witness and counterfactual is confirmed against the real engine |
+| **Segments & `ALL`/`ANY`/`NONE` Rules** | Encoded into Z3 logic; unsupported operators downgrade `PROVED` to `UNKNOWN` |
+| **Segment Overrides & Priorities** | First-match semantics, shadowed overrides, collision merge orders, culprit bisect |
+| **Multivariate & `PERCENTAGE_SPLIT`** | Bucket intervals, symbolic single-query ramp pre-proof, experiment arm intervals |
+| **Identities & Traits** | Witness generation, `explain`, and minimal `why-not` counterfactuals (identifiers hashed) |
+| **Management API** | CI-only `flagproof apply` (`FLAGSMITH_ADMIN_KEY`) with pre-reproof, post-verify, and auto-rollback |
+| **Webhooks** | `flagproof watch` receiver with constant-time HMAC-SHA256 verification and rate limiting |
+| **Official Flagsmith MCP** | **Interlock** (`PreToolUse` hook) intercepts write tools, denies unsafe writes, and asks humans with receipts |
+| **Experiments** | **Experiment Pre-flight** (`E1`–`E4`) proves arm invariants, reachability, and override-pinned cohorts before launch |
+
+---
+
+<a name="quickstart"></a>
+
+## 60-Second Quickstart (Offline)
+
+No API keys or LLM credentials are required for the offline verification path:
+
+```bash
+git clone --recurse-submodules https://github.com/Monolithic-Dev/FlagProof.git
+cd FlagProof
+make install            # uv sync --all-extras && git submodule update --init --recursive
+
+# Run offline verification & generate HTML witness report
+NO_BROWSER=1 make demo
+```
+
+### Core CLI Commands
+
+```bash
+# 1. Compare sampling vs formal proof
+uv run python demo/sample_check.py
+uv run flagproof verify --document demo/environment-document.json --invariants flagproof.yaml --no-llm --roster demo/roster.json
+
+# 2. Explore reachable states & lint dead rules
+uv run flagproof atlas  --document demo/environment-document.json --format text
+uv run flagproof lint   --document demo/environment-document.json
+
+# 3. Verify proposed changes & generate proved fixes
+uv run flagproof diff   --document demo/environment-document.json --change demo/agent_rollout_change.json --alternatives
+uv run flagproof fix    --document demo/environment-document.json --finding F-0001 --no-llm
+
+# 4. Pre-flight experiments, symbolic ramps, & natural-language queries
+uv run flagproof preflight --experiment demo/experiment-checkout-cta.yaml --document demo/environment-document.json
+uv run flagproof ramp      --plan demo/ramp-beta-pro.yaml --document demo/environment-document.json
+uv run flagproof ask       "Can an EU free user ever get bulk_discount?" --document demo/environment-document.json --no-llm
+uv run flagproof why-not   --feature recs_v2 --state enabled --traits '{"region":"US","plan":"free","app_build":399,"is_internal":false}' --document demo/environment-document.json
+
+# 5. Multi-change collision detection & SMT-LIB proof bundles
+uv run flagproof collide demo/changes/X.json demo/changes/Y.json --document demo/environment-document.json
+uv run flagproof bundle  --document demo/environment-document.json --out out/bundle
+uv run flagproof bundle verify out/bundle
+```
+
+---
+
+<a name="interlock-and-tiers"></a>
+
+## Agent Interlock, Risk Tiers (`T0`–`T3`), & Sign-Off Boundary
+
+Opening this repository in Claude Code loads [`.claude/settings.json`](.claude/settings.json) (`PreToolUse` hook running `flagproof interlock`) and [`.claude/skills/flagproof/SKILL.md`](.claude/skills/flagproof/SKILL.md).
 
 | Capability | Autonomous Agent (MCP / Interlock) | CI Check (`flagproof-check`) | Human via PR (`CODEOWNERS`) | CI Apply Job (`flagproof-apply`) |
 |---|---|---|---|---|
 | Read / verify / ask / atlas / preflight / ramp / collide | Allowed (read-only `ser.*`) | Runs on PR + SARIF bundle | Reviews findings & receipts | Re-proves live env before write |
-| Write through Flagsmith MCP | **Denied** if `VIOLATED`; **Asks human** with `receipt_id` & tier if `PROVED` (never emits `allow`) | Validates changed plans | Approves `fixes/**` | Re-proves live env |
+| Write through Flagsmith MCP | **Denied** if `VIOLATED`; **Asks human** with `receipt_id` & tier if `PROVED` | Validates changed plans | Approves `fixes/**` | Re-proves live env |
 | Approve `flagproof.yaml` or `fixes/` | **Blocked** (`scripts/author_guard.py`) | Enforces bot guard | Approves via PR | Never edits policy |
 | Hold `FLAGSMITH_ADMIN_KEY` & mutate flags | **Never** | **Never** | Never needed locally | Only job with admin key; auto-rollbacks on failure |
 
-**Tiers:** **T0** provable no-op (`NO_CHANGE`), **T1** shrinking risky exposure (`CONTRACTING`), **T2** expanding/mixed exposure (`EXPANDING` — code-owner review), **T3** blocked (`VIOLATED`/`UNKNOWN` — cannot be approved).
+**Exposure Tiers:**
+- **T0 (`NO_CHANGE`):** Provably equivalent behaviour.
+- **T1 (`CONTRACTING`):** Shrinking risky exposure.
+- **T2 (`EXPANDING`):** Expanding or mixed exposure — requires code-owner review.
+- **T3 (`BLOCKED`):** `VIOLATED` or `UNKNOWN` — cannot be approved.
 
 ---
 
-## 6. MCP Setup (9 Read-Only Tools)
+<a name="mcp-setup"></a>
+
+## MCP Setup (9 Read-Only Tools)
 
 ```bash
 claude mcp add flagproof \
@@ -109,22 +229,14 @@ claude mcp add flagproof \
   -- uvx flagproof mcp
 ```
 
-Tools: `flagproof_list_invariants`, `flagproof_verify_change`, `flagproof_explain_user`, `flagproof_suggest_fix`, `flagproof_propose_invariant`, `flagproof_preflight_experiment`, `flagproof_ramp_check`, `flagproof_ask`, `flagproof_collide`.
+**Exposed Tools:** `flagproof_list_invariants`, `flagproof_verify_change`, `flagproof_explain_user`, `flagproof_suggest_fix`, `flagproof_propose_invariant`, `flagproof_preflight_experiment`, `flagproof_ramp_check`, `flagproof_ask`, `flagproof_collide`.
 
 ---
 
-## 7. Honest Limits & Pinned Versions
+<a name="documentation"></a>
+
+## Honest Limits, Pinned Versions, & Documentation
 
 - **Pinned Versions:** Python `>=3.11`, `z3-solver==5.4.1.0`, `cvc5==1.4.2`, `flagsmith-flag-engine==11.1.2`, `mcp==2.3.0`, `anthropic==2.14.0`, `pydantic==2.14.4`.
-- **What Is Not Covered:** Operators marked unsupported (`REGEX`, unsupported JSONPath) downgrade affected proofs to `UNKNOWN`; identity overrides are listed in coverage notes rather than eliminated by general trait proofs; Claude Code Interlock covers Flagsmith MCP writes inside Claude Code sessions (other channels are covered by `flagproof watch` + apply-time re-proof); proof bundle `attestation.json` and `flagproof.receipt/1` are hash-bound (unsigned). Experiment pre-flight reports *"who can ever be served each arm"* within modelled override semantics. See [`docs/known-issues.md`](docs/known-issues.md) and [`docs/edge-case-status.md`](docs/edge-case-status.md).
-
----
-
-## 8. Related Work & Hackathon Info
-
-Sample-based flag previews and generic MCP approval gateways address runtime traffic visibility or workflow gating. Flagproof statically proves Flagsmith rule state across all reachable combinations before changes ship.
-
-- **Track:** Flagsmith x WeMakeDevs "Toggle Wars" — Track 02 (AI Agents and Feature Flags)
-- **Module Walkthrough (Rule 7):** [`docs/modules.md`](docs/modules.md)
-- **AI Use Disclosure:** Built with AI coding assistant support under human architecture, parity gates, and code review; optional runtime LLM features use structural alias isolation and never bypass solver verification or PR sign-off.
-- **License:** [MIT](LICENSE)
+- **Coverage Bounds:** Operators marked unsupported (`REGEX`, unsupported JSONPath) downgrade affected proofs to `UNKNOWN`; identity overrides are listed in coverage notes; proof bundle `attestation.json` and `flagproof.receipt/1` are hash-bound (unsigned).
+- **Further Reading:** [`JUDGES.md`](JUDGES.md) · [`STATUS.md`](STATUS.md) · [`docs/modules.md`](docs/modules.md) · [`docs/known-issues.md`](docs/known-issues.md) · [`docs/edge-case-status.md`](docs/edge-case-status.md) · [`SECURITY.md`](SECURITY.md)
