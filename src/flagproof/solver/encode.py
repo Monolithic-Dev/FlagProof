@@ -43,7 +43,10 @@ _SEMVER_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 
 def _parse_semver(raw: str) -> tuple[int, int, int] | None:
     match = _SEMVER_RE.fullmatch(raw.removesuffix(":semver"))
-    return tuple(int(part) for part in match.groups()) if match else None
+    if not match:
+        return None
+    p1, p2, p3 = match.groups()
+    return (int(p1), int(p2), int(p3))
 
 
 def _val_key(v: str | int | bool | None) -> tuple[str, str | int | bool | None]:
@@ -158,9 +161,7 @@ class Encoding:
                     cond, segment_id, segment_name, "closed_semver_domain_required"
                 )
             target = _parse_semver(cond.value)
-            parsed_values = {
-                literal: _parse_semver(literal) for literal in spec.allowed_values
-            }
+            parsed_values = {literal: _parse_semver(literal) for literal in spec.allowed_values}
             if target is None or any(value is None for value in parsed_values.values()):
                 return self._unsupported_var(cond, segment_id, segment_name, "invalid_semver")
             self.tracker.record_supported(cond)
