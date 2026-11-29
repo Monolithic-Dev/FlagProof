@@ -52,6 +52,7 @@ The following deferred capabilities were subsequently implemented and merged:
 | Closed-domain numeric SemVer comparisons | PR #18; `tests/unit/test_encode.py` |
 | Weighted roster population shares | PR #19; `tests/unit/test_report.py` |
 | No-Z3 finite fallback evaluator | PRs #20–#21; `tests/unit/test_fallback.py` |
+| Live Interactive Web UI & Showcase | `docs/index.html`; `make ui`; GitHub Pages workflow `.github/workflows/deploy-pages.yml` |
 
 The pinned `vendor/engine-test-data` submodule must be initialized (`git submodule update --init --recursive`) before parity; with it initialized, parity reports `agree 102 | disagree 0 | skipped-unsupported 0`.
 
